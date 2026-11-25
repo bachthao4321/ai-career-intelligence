@@ -72,3 +72,71 @@ async def test_platform_scoped_overview_feed_filters_and_dedup(
 
     await asyncio.to_thread(exercise, "local", 4)
     await asyncio.to_thread(exercise, "production", 2)
+
+
+async def test_fact_filters_match_only_stated_facts_and_keep_undated_jobs(
+    isolated_database: tuple[AsyncEngine, str], settings: Settings, record: JobRecord
+) -> None:
+    from sqlalchemy import text
+
+    engine, url = isolated_database
+    config = settings.model_copy(update={"database_url": SecretStr(url), "app_env": "local"})
+    records = [
+        record.model_copy(
+            update={
+                "source": "jobtech",
+                "source_job_id": name,
+                "title": f"{name} role",
+                "description": record.description + f" {name}",
+            }
+        )
+        for name in ("expired", "junior", "undated")
+    ]
+    await import_records(engine, records, config)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "UPDATE job_facts f SET seniority = s.seniority, experience_years_min = s.years, "
+                "application_deadline = s.deadline FROM jobs j, (VALUES "
+                "('expired', 'senior', 6, current_date - 1), "
+                "('junior', 'junior', 1, current_date), "
+                "('undated', 'unknown', NULL::int, NULL::date)) "
+                "AS s(name, seniority, years, deadline) "
+                "WHERE f.job_id = j.id AND j.source_job_id = s.name"
+            )
+        )
+
+    def exercise() -> None:
+        with TestClient(create_app(config)) as client:
+
+            def titles(query: str) -> set[str]:
+                response = client.get("/platform/jobs?limit=20&" + query)
+                assert response.status_code == 200, response.text
+                return {item["title"] for item in response.json()["items"]}
+
+            everything = {"expired role", "junior role", "undated role"}
+            assert titles("") == everything
+            # A deadline today is still open; a missing deadline is not treated as expired.
+            assert titles("active_only=true") == {"junior role", "undated role"}
+            assert titles("seniority=junior") == {"junior role"}
+            assert titles("seniority=senior&active_only=true") == set()
+            assert titles("max_experience_years=2") == {"junior role"}
+            assert titles("max_experience_years=10") == {"expired role", "junior role"}
+            assert client.get("/platform/jobs?seniority=unknown").status_code == 422
+            assert client.get("/platform/jobs?max_experience_years=31").status_code == 422
+            response = client.post(
+                "/search",
+                json={
+                    "query": "role",
+                    "mode": "bm25",
+                    "top_k": 20,
+                    "filters": {"active_only": True},
+                },
+            )
+            assert response.status_code == 200, response.text
+            assert {item["title"] for item in response.json()["items"]} == {
+                "junior role",
+                "undated role",
+            }
+
+    await asyncio.to_thread(exercise)

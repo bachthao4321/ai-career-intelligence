@@ -1,9 +1,9 @@
-import { $, api, el, icon, hydrateIcons, tag, skillName, avatar, meta, link, sourceBadge, jobPresentation, clearJobPresentationCache, loading, emptyState, openDialog, toast } from './ui.js?v=20261125-1';
-import { number, sourceName, workplaceName, date, duration, descriptionSegments, descriptionText, skillLabel, requirementTone, translationEstimateMs, translationProgress } from './logic.mjs?v=20261125-1';
-import { initJobs } from './jobs.js?v=20261125-1';
-import { initAnalytics } from './analytics.js?v=20261125-1';
-import { initCV } from './cv.js?v=20261125-1';
-import { initAccount } from './account.js?v=20261125-1';
+import { $, api, el, icon, hydrateIcons, tag, skillName, avatar, meta, link, sourceBadge, jobPresentation, clearJobPresentationCache, loading, emptyState, openDialog, toast } from './ui.js?v=20261125-2';
+import { number, sourceName, workplaceName, date, duration, descriptionSegments, descriptionText, skillLabel, requirementTone, translationEstimateMs, levelText, translationProgress } from './logic.mjs?v=20261125-2';
+import { initJobs } from './jobs.js?v=20261125-2';
+import { initAnalytics } from './analytics.js?v=20261125-2';
+import { initCV } from './cv.js?v=20261125-2';
+import { initAccount } from './account.js?v=20261125-2';
 
 hydrateIcons();
 // Scroll offsets follow the actual sticky navigation height, including text scaling.
@@ -184,6 +184,15 @@ function similarSection(job, signal) {
   return section;
 }
 
+function levelMeta(facts) {
+  const text = levelText(facts);
+  if (!text) return null;
+  const item = meta(text, 'layers');
+  const evidence = [facts.seniority_evidence, facts.experience_evidence].filter(Boolean).map(value => `“${value}”`).join(' · ');
+  item.title = evidence ? `Theo tin: ${evidence}` : 'Theo nội dung tin tuyển dụng';
+  return item;
+}
+
 async function openJob(id) {
   detailController?.abort(); const current = new AbortController(); detailController = current;
   $('job-detail').replaceChildren(loading('Đang đọc thông tin công việc…')); openDialog('job-dialog');
@@ -197,7 +206,7 @@ async function openJob(id) {
     const description = descriptionSection(job, title, actions);
     actions.prepend(context.saveButton(job));
     const heading = el('div', { class: 'detail-heading' }, avatar(job.company), el('div', { class: 'detail-heading-copy' }, el('p', { class: 'company-name', text: job.company || 'Chưa có tên công ty' }), title), actions);
-    const metadata = el('div', { class: 'detail-meta' }, country, meta(job.location || 'Chưa có địa điểm', 'pin'), meta(workplaceName(job.workplace_type), 'briefcase'), deadline, sourceBadge(job), jobPresentation(job, null, deadline, country));
+    const metadata = el('div', { class: 'detail-meta' }, country, meta(job.location || 'Chưa có địa điểm', 'pin'), meta(workplaceName(job.workplace_type), 'briefcase'), levelMeta(job.facts), deadline, sourceBadge(job), jobPresentation(job, null, deadline, country));
     const sourceLink = link(job.source_url, 'Xem tin tuyển dụng gốc', 'job-source-link');
     const order = { required: 0, unspecified: 1, preferred: 2, negated: 3 };
     const tags = el('div', { class: 'job-tags' }, [...job.skills].sort((a, b) => (order[a.requirement] ?? 1) - (order[b.requirement] ?? 1)).map(skill => { const item = tag(skillLabel(skillName(skill.skill_slug, overview), skill.requirement), requirementTone(skill.requirement)); if (skill.requirement_cue) item.title = `Dựa trên: “${skill.requirement_cue}”`; return item; }));

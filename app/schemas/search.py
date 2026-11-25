@@ -16,6 +16,11 @@ class SearchFilters(BaseModel):
     location: str | None = Field(default=None, min_length=1, max_length=120)
     workplace_type: Literal["remote", "hybrid", "onsite", "unknown"] | None = None
     skills: list[Slug] = Field(default_factory=list, max_length=16)
+    # Fact filters match only listings that state the fact; "unknown" is never a match.
+    seniority: Literal["intern", "junior", "mid", "senior", "lead"] | None = None
+    max_experience_years: int | None = Field(default=None, ge=0, le=30)
+    # Listings without a stated deadline are kept: absence is not expiry.
+    active_only: bool = False
 
 
 class SearchRequest(BaseModel):

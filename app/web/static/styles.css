@@ -944,3 +944,10 @@ dialog::backdrop { background: rgb(15 23 42 / 55%); backdrop-filter: none; }
 .similar-copy { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .similar-company, .similar-meta { font-size: .8125rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .similar-title { font-size: .9375rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+/* Fact filters and deadline states. */
+.filter-hint { margin: 0; font-size: .75rem; color: var(--muted); }
+.filter-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: .8125rem; color: var(--ink); cursor: pointer; }
+.filter-toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--green); }
+.job-deadline.soon { color: #9a5b12; }
+.job-deadline.expired { color: #a03b25; }
+.job-deadline.expired svg, .job-deadline.soon svg { color: currentColor; }

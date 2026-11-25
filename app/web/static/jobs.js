@@ -1,5 +1,5 @@
-import { $, api, el, icon, jobCard, notice, emptyState, skeletons, busy, warningText } from './ui.js?v=20261125-1';
-import { number, onlySemantic } from './logic.mjs?v=20261125-1';
+import { $, api, el, icon, jobCard, notice, emptyState, skeletons, busy, warningText } from './ui.js?v=20261125-2';
+import { number, onlySemantic } from './logic.mjs?v=20261125-2';
 
 export function initJobs(context) {
   let page = 0, data = null, mode = 'browse', controller = null;
@@ -14,6 +14,9 @@ export function initJobs(context) {
     const values = { source: $('filter-source').value, location: $('filter-location').value.trim(), workplace_type: $('filter-workplace').value };
     const result = Object.fromEntries(Object.entries(values).filter(([, value]) => value));
     if ($('filter-skill').value) result.skills = [$('filter-skill').value];
+    if ($('filter-seniority').value) result.seniority = $('filter-seniority').value;
+    if ($('filter-experience').value) result.max_experience_years = Number($('filter-experience').value);
+    if ($('filter-active').checked) result.active_only = true;
     return result;
   }
   function renderApplied() {
@@ -72,7 +75,7 @@ export function initJobs(context) {
     try {
       const nextMode = query ? 'search' : 'browse';
       const selectedFilters = filters();
-      const nextApplied = [['filter-location', 'Địa điểm'], ['filter-source', 'Nguồn'], ['filter-workplace', 'Hình thức'], ['filter-skill', 'Kỹ năng']].map(([id, label]) => {
+      const nextApplied = [['filter-location', 'Địa điểm'], ['filter-source', 'Nguồn'], ['filter-workplace', 'Hình thức'], ['filter-seniority', 'Cấp bậc'], ['filter-experience', 'Kinh nghiệm'], ['filter-skill', 'Kỹ năng']].map(([id, label]) => {
         const field = $(id);
         return [id, label, field.value ? (field.tagName === 'SELECT' ? field.selectedOptions[0].textContent : field.value.trim()) : ''];
       });
@@ -112,7 +115,7 @@ export function initJobs(context) {
   });
   $('search-query').addEventListener('input', () => $('search-query').setCustomValidity(''));
   $('reset-filters').addEventListener('click', reset);
-  for (const id of ['filter-source', 'filter-workplace', 'filter-skill']) $(id).addEventListener('change', () => load());
+  for (const id of ['filter-source', 'filter-workplace', 'filter-seniority', 'filter-experience', 'filter-skill', 'filter-active']) $(id).addEventListener('change', () => load());
   document.querySelectorAll('[data-query]').forEach(button => button.addEventListener('click', async () => { $('search-query').value = button.dataset.query; if (await load()) focusResults(); }));
   async function changePage(direction) {
     page += direction;

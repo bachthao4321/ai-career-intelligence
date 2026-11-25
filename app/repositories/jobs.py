@@ -40,6 +40,23 @@ def filtered_jobs(environment: str, filters: SearchFilters) -> Select[tuple[Job]
             )
             .exists()
         )
+    current_facts = select(JobFact.job_id).where(
+        JobFact.job_id == Job.id, JobFact.content_hash == Job.content_hash
+    )
+    if filters.seniority:
+        statement = statement.where(
+            current_facts.where(JobFact.seniority == filters.seniority).exists()
+        )
+    if filters.max_experience_years is not None:
+        statement = statement.where(
+            current_facts.where(
+                JobFact.experience_years_min <= filters.max_experience_years
+            ).exists()
+        )
+    if filters.active_only:
+        statement = statement.where(
+            ~current_facts.where(JobFact.application_deadline < func.current_date()).exists()
+        )
     return statement
 
 

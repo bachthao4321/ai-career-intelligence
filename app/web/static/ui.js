@@ -1,4 +1,4 @@
-import { initials, safeUrl, sourceName, workplaceName, date, number, matchKind } from './logic.mjs?v=20261125-1';
+import { initials, safeUrl, sourceName, workplaceName, date, number, matchKind, deadlineState, localDate } from './logic.mjs?v=20261125-2';
 
 const paths = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
@@ -82,7 +82,11 @@ function showPresentation(node, job, value) {
   if (deadline) {
     const valueText = value.application_deadline;
     const formatted = valueText && /^\d{4}-\d{2}-\d{2}$/.test(valueText) ? `${valueText.slice(8, 10)}/${valueText.slice(5, 7)}/${valueText.slice(0, 4)}` : null;
-    deadline.replaceChildren(icon('clock'), formatted ? `Hạn nộp: ${formatted}` : 'Chưa thấy hạn nộp');
+    const state = deadlineState(valueText, localDate());
+    const label = state === 'expired' ? `Đã hết hạn ${formatted}` : state === 'soon' ? `Sắp hết hạn: ${formatted}` : formatted ? `Hạn nộp: ${formatted}` : 'Chưa thấy hạn nộp';
+    deadline.replaceChildren(icon('clock'), label);
+    deadline.classList.toggle('expired', state === 'expired');
+    deadline.classList.toggle('soon', state === 'soon');
     deadline.title = 'Hạn nộp theo dữ liệu đã thu thập; hãy kiểm tra lại tin gốc.';
   }
   const country = el('div', { class: 'job-country' });
