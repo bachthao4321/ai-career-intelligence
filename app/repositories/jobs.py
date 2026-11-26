@@ -22,8 +22,13 @@ def visible_jobs(environment: str) -> ColumnElement[bool]:
     )
 
 
+def listed_jobs(environment: str) -> ColumnElement[bool]:
+    """Visible and still listed by the source. Removed jobs stay reachable by id for saves."""
+    return and_(visible_jobs(environment), Job.removed_at.is_(None))
+
+
 def filtered_jobs(environment: str, filters: SearchFilters) -> Select[tuple[Job]]:
-    statement = select(Job).where(visible_jobs(environment))
+    statement = select(Job).where(listed_jobs(environment))
     if filters.source:
         statement = statement.where(Job.source == filters.source)
     if filters.location:
@@ -69,6 +74,7 @@ class JobRepository:
         self.session = session
         self.environment = environment
         self.visible = visible_jobs(environment)
+        self.listed = listed_jobs(environment)
 
     async def get(self, job_id: uuid.UUID) -> Job | None:
         job: Job | None = await self.session.scalar(
@@ -82,10 +88,10 @@ class JobRepository:
         )
 
     async def page(self, limit: int, offset: int) -> tuple[int, list[Job]]:
-        total = await self.session.scalar(select(func.count()).select_from(Job).where(self.visible))
+        total = await self.session.scalar(select(func.count()).select_from(Job).where(self.listed))
         jobs = await self.session.scalars(
             select(Job)
-            .where(self.visible)
+            .where(self.listed)
             .order_by(Job.created_at.desc(), Job.id)
             .limit(limit)
             .offset(offset)
@@ -116,7 +122,7 @@ class JobRepository:
                     func.count(Job.id),
                     func.count(func.distinct(Job.content_hash)),
                     func.max(Job.fetched_at),
-                ).where(self.visible)
+                ).where(self.listed)
             )
         ).one()
 
@@ -124,7 +130,7 @@ class JobRepository:
         return (
             await self.session.execute(
                 select(Job.source, func.count(Job.id))
-                .where(self.visible)
+                .where(self.listed)
                 .group_by(Job.source)
                 .order_by(func.count(Job.id).desc(), Job.source)
             )
@@ -137,7 +143,7 @@ class JobRepository:
                 select(Skill.slug, Skill.name, listings)
                 .join(JobSkill, JobSkill.skill_slug == Skill.slug)
                 .join(Job, Job.id == JobSkill.job_id)
-                .where(self.visible, JobSkill.content_hash == Job.content_hash)
+                .where(self.listed, JobSkill.content_hash == Job.content_hash)
                 .group_by(Skill.slug, Skill.name)
                 .order_by(listings.desc(), Skill.slug)
             )

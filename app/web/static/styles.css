@@ -951,3 +951,5 @@ dialog::backdrop { background: rgb(15 23 42 / 55%); backdrop-filter: none; }
 .job-deadline.soon { color: #9a5b12; }
 .job-deadline.expired { color: #a03b25; }
 .job-deadline.expired svg, .job-deadline.soon svg { color: currentColor; }
+.job-removed { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; background: #fdf1ee; color: #a03b25; font-size: .8125rem; line-height: 1.6; }
+.job-removed svg { width: 14px; height: 14px; flex: none; }

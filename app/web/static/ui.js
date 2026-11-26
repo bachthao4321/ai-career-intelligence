@@ -1,4 +1,4 @@
-import { initials, safeUrl, sourceName, workplaceName, date, number, matchKind, deadlineState, localDate } from './logic.mjs?v=20261125-2';
+import { initials, safeUrl, sourceName, workplaceName, date, number, matchKind, deadlineState, localDate } from './logic.mjs?v=20261126-1';
 
 const paths = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
@@ -137,11 +137,17 @@ export function jobPresentation(job, title = null, deadline = null, countryTarge
   return node;
 }
 export function clearJobPresentationCache() { presentationCache.clear(); }
+export function removedNote(job) {
+  if (!job.removed_at) return null;
+  const note = el('span', { class: 'job-removed' }, icon('info'), 'Nguồn đã gỡ tin');
+  note.title = `Tin không còn trên trang tuyển dụng từ ${date(job.removed_at)}. Nội dung bên dưới là bản đã lưu.`;
+  return note;
+}
 export function jobHeading(job, openJob, excerptTarget = null) {
   const deadline = el('span', { class: 'job-deadline', text: 'Đang tải hạn nộp…' });
   const country = el('span', { class: 'job-country', text: 'Đang tải quốc gia…' });
   const title = el('button', { class: 'job-title', type: 'button', onclick: () => openJob(job.job_id || job.id), text: job.title });
-  return el('div', { class: 'job-card-heading' }, avatar(job.company), el('div', { class: 'job-card-copy' }, el('h3', { class: 'job-title-heading' }, title), el('p', { class: 'company-name', text: job.company || 'Chưa có tên công ty' }), el('div', { class: 'job-meta' }, country, meta(job.location || 'Chưa có địa điểm', 'pin'), job.workplace_type && job.workplace_type !== 'unknown' ? meta(workplaceName(job.workplace_type), 'briefcase') : null, deadline), ), el('div', { class: 'job-card-tools' }, jobPresentation(job, null, deadline, country, excerptTarget), sourceBadge(job)));
+  return el('div', { class: 'job-card-heading' }, avatar(job.company), el('div', { class: 'job-card-copy' }, el('h3', { class: 'job-title-heading' }, title), el('p', { class: 'company-name', text: job.company || 'Chưa có tên công ty' }), el('div', { class: 'job-meta' }, country, meta(job.location || 'Chưa có địa điểm', 'pin'), job.workplace_type && job.workplace_type !== 'unknown' ? meta(workplaceName(job.workplace_type), 'briefcase') : null, deadline, removedNote(job)), ), el('div', { class: 'job-card-tools' }, jobPresentation(job, null, deadline, country, excerptTarget), sourceBadge(job)));
 }
 export function jobCard(job, context) {
   const kind = matchKind(job);

@@ -17,6 +17,7 @@ from app.db.models import (
     JobFact,
     JobSkill,
     JobSnapshot,
+    SavedJob,
     Skill,
     SkillAlias,
 )
@@ -204,7 +205,11 @@ async def import_records(
             await session.execute(
                 update(Job)
                 .where(Job.id == job.id)
-                .values(**values, updated_at=datetime.now(UTC) if changed else job.updated_at)
+                .values(
+                    **values,
+                    removed_at=None,
+                    updated_at=datetime.now(UTC) if changed else job.updated_at,
+                )
             )
             await session.execute(
                 insert(JobSnapshot)
@@ -426,3 +431,51 @@ async def review_alias(
         candidate.status = "approved" if decision == "approve" else "rejected"
         candidate.reviewed_by = reviewer.strip()
         candidate.reviewed_at = datetime.now(UTC)
+
+
+def listing_scope(source_job_id: str) -> str:
+    """The board a listing came from: "greenhouse:board:123" -> "greenhouse:board"."""
+    return source_job_id.rsplit(":", 1)[0]
+
+
+@dataclass
+class PruneReport:
+    deleted: int = 0
+    marked_removed: int = 0
+
+
+async def prune_missing(engine: AsyncEngine, source: str, records: list[JobRecord]) -> PruneReport:
+    """Retire listings a complete source snapshot no longer contains.
+
+    Only boards present in this snapshot are touched: a board whose fetch failed or came
+    back empty keeps its jobs. Unsaved jobs are deleted; saved ones are marked removed so
+    users keep their application history.
+    """
+    seen: dict[str, set[str]] = {}
+    for record in records:
+        if record.source == source:
+            seen.setdefault(listing_scope(record.source_job_id), set()).add(record.source_job_id)
+    report = PruneReport()
+    if not seen:
+        return report
+    async with async_sessionmaker(engine).begin() as session:
+        rows = await session.execute(
+            select(Job.id, Job.source_job_id).where(Job.source == source, Job.removed_at.is_(None))
+        )
+        gone = [
+            job_id
+            for job_id, identity in rows.all()
+            if listing_scope(identity) in seen and identity not in seen[listing_scope(identity)]
+        ]
+        if not gone:
+            return report
+        saved = set(await session.scalars(select(SavedJob.job_id).where(SavedJob.job_id.in_(gone))))
+        if saved:
+            await session.execute(
+                update(Job).where(Job.id.in_(saved)).values(removed_at=datetime.now(UTC))
+            )
+        unsaved = [job_id for job_id in gone if job_id not in saved]
+        if unsaved:
+            await session.execute(delete(Job).where(Job.id.in_(unsaved)))
+        report.deleted, report.marked_removed = len(unsaved), len(saved)
+    return report

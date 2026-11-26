@@ -24,6 +24,7 @@ class JobSummary(BaseModel):
     source_terms_url: str | None
     published_at: datetime | None
     fetched_at: datetime
+    removed_at: datetime | None = None
     usage_scope: Literal["local_research_only", "source_terms_apply"] = "source_terms_apply"
 
     @model_validator(mode="after")
