@@ -140,3 +140,49 @@ async def test_fact_filters_match_only_stated_facts_and_keep_undated_jobs(
             }
 
     await asyncio.to_thread(exercise)
+
+
+async def test_country_filter_reads_locations_in_each_source_format(
+    isolated_database: tuple[AsyncEngine, str], settings: Settings, record: JobRecord
+) -> None:
+    engine, url = isolated_database
+    config = settings.model_copy(update={"database_url": SecretStr(url), "app_env": "local"})
+    locations = {
+        "stockholm": "Stockholm, Stockholms län, Sverige",
+        "saigon": "Thành phố Hồ Chí Minh",
+        "hanoi": "Quận Cầu Giấy, Hà Nội, VN",
+        "hcmc": "Ho Chi Minh City, Vietnam",
+        "remote": "LATAM, Europe, USA, Canada, APAC",
+        "copenhagen": "Danmark",
+    }
+    await import_records(
+        engine,
+        [
+            record.model_copy(
+                update={
+                    "source": "jobtech",
+                    "source_job_id": name,
+                    "title": name,
+                    "location": location,
+                    "description": record.description + f" {name}",
+                }
+            )
+            for name, location in locations.items()
+        ],
+        config,
+    )
+
+    def exercise() -> None:
+        with TestClient(create_app(config)) as client:
+
+            def titles(country: str) -> set[str]:
+                response = client.get(f"/platform/jobs?limit=20&country={country}")
+                assert response.status_code == 200, response.text
+                return {item["title"] for item in response.json()["items"]}
+
+            assert titles("vn") == {"saigon", "hanoi", "hcmc"}
+            assert titles("se") == {"stockholm"}
+            assert titles("intl") == {"remote"}
+            assert client.get("/platform/jobs?country=xx").status_code == 422
+
+    await asyncio.to_thread(exercise)

@@ -8,6 +8,7 @@ from sqlalchemy import Row, Select, and_, func, select, text, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.core.countries import COUNTRY_PATTERNS
 from app.core.policies import LOCAL_ONLY_SOURCES, LOCAL_ONLY_URL_PATTERN
 from app.db.models import Job, JobFact, JobSkill, Skill
 from app.schemas.search import SearchFilters
@@ -35,6 +36,8 @@ def filtered_jobs(environment: str, filters: SearchFilters) -> Select[tuple[Job]
         statement = statement.where(Job.location.icontains(filters.location, autoescape=True))
     if filters.workplace_type:
         statement = statement.where(Job.workplace_type == filters.workplace_type)
+    if filters.country:
+        statement = statement.where(Job.location.op("~*")(COUNTRY_PATTERNS[filters.country]))
     for skill in set(filters.skills):
         statement = statement.where(
             select(JobSkill.job_id)
