@@ -1,5 +1,5 @@
-import { $, api, el, icon, jobCard, emptyState, loading, openDialog, toast, busy } from './ui.js?v=20261126-1';
-import { credentialProblem, usernameProblem, loginProblem, normalizeUsername, date, APPLICATION_STATUSES, statusName, statusCounts } from './logic.mjs?v=20261126-1';
+import { $, api, el, icon, avatar, meta, link, removedNote, jobPresentation, emptyState, loading, openDialog, toast, busy } from './ui.js?v=20261127-3';
+import { credentialProblem, usernameProblem, loginProblem, normalizeUsername, date, APPLICATION_STATUSES, statusName, statusCounts } from './logic.mjs?v=20261127-3';
 
 // Accounts use an HttpOnly session cookie; this module only tracks who is signed in and which jobs are saved.
 export function initAccount(context) {
@@ -58,7 +58,6 @@ export function initAccount(context) {
     const select = el('select', { class: 'status-select', 'aria-label': `Trạng thái ứng tuyển: ${job.title}` },
       APPLICATION_STATUSES.map(([key, label]) => el('option', { value: key, text: label })));
     select.value = item.status;
-    const stamp = el('span', { class: 'status-stamp', text: `Đổi trạng thái ${date(item.status_updated_at)}` });
     select.addEventListener('change', async () => {
       const previous = item.status, next = select.value;
       item.status = next; select.disabled = true;
@@ -73,7 +72,30 @@ export function initAccount(context) {
         toast(error.message);
       } finally { select.disabled = false; }
     });
-    return el('div', { class: `status-row status-${item.status}` }, el('label', { class: 'status-label' }, el('span', { text: 'Trạng thái' }), select), stamp);
+    return el('div', { class: 'saved-status' }, el('span', { class: 'status-dot', 'aria-hidden': 'true' }), select);
+  }
+
+  function savedCard(item) {
+    const job = item.job;
+    const deadline = el('span', { class: 'job-deadline', text: 'Đang tải hạn nộp…' });
+    const country = el('span', { class: 'job-country', text: 'Đang tải quốc gia…' });
+    const title = el('button', { class: 'job-title', type: 'button', onclick: () => context.openJob(job.id), text: job.title });
+    const dates = [`Lưu ${date(item.saved_at)}`, item.status !== 'saved' ? `${statusName(item.status)} từ ${date(item.status_updated_at)}` : null].filter(Boolean).join(' · ');
+    return el('article', { class: `saved-card status-${item.status}` },
+      el('div', { class: 'saved-top' },
+        avatar(job.company),
+        el('div', { class: 'saved-copy' },
+          el('h3', { class: 'job-title-heading' }, title),
+          el('p', { class: 'company-name', text: job.company || 'Chưa có tên công ty' }),
+          el('div', { class: 'job-meta' }, country, meta(job.location || 'Chưa có địa điểm', 'pin'), deadline, removedNote(job)),
+          jobPresentation(job, null, deadline, country)),
+        statusControl(item)),
+      el('div', { class: 'saved-bottom' },
+        el('span', { class: 'saved-dates', text: dates }),
+        el('div', { class: 'saved-actions' },
+          link(job.source_url, 'Tin gốc'),
+          el('button', { class: 'text-button', type: 'button', 'aria-label': `Xem chi tiết: ${job.title}`, onclick: () => context.openJob(job.id) }, 'Xem chi tiết', icon('arrow-right')),
+          el('button', { class: 'text-button unsave-button', type: 'button', 'aria-label': `Bỏ lưu: ${job.title}`, title: 'Bỏ lưu', onclick: () => toggle(job.id) }, icon('trash')))));
   }
 
   function drawSaved() {
@@ -83,12 +105,7 @@ export function initAccount(context) {
     const filters = el('div', { class: 'status-filters', role: 'group', 'aria-label': 'Lọc theo trạng thái ứng tuyển' },
       chip('all', 'Tất cả', items.length), APPLICATION_STATUSES.map(([key, label]) => chip(key, label, counts[key])));
     const shown = filter === 'all' ? items : items.filter(item => item.status === filter);
-    const cards = shown.map(item => {
-      const card = jobCard(item.job, context);
-      card.classList.add('saved-card');
-      card.prepend(statusControl(item));
-      return card;
-    });
+    const cards = shown.map(savedCard);
     host.replaceChildren(filters, ...cards);
   }
 
@@ -121,7 +138,7 @@ export function initAccount(context) {
     const menu = el('details', { class: 'account-menu' });
     const close = () => { menu.open = false; };
     menu.append(
-      el('summary', { 'aria-label': `Tài khoản: ${user.username}` }, icon('user'), el('span', { class: 'account-email', text: user.username }), icon('chevron-down')),
+      el('summary', { 'aria-label': `Tài khoản: ${user.username}` }, el('span', { class: 'account-avatar', 'aria-hidden': 'true', text: (user.username || '?').slice(0, 1).toUpperCase() }), el('span', { class: 'account-email', text: user.username }), icon('chevron-down')),
       el('div', { class: 'account-menu-panel' },
         el('p', { class: 'account-menu-email', text: user.email }),
         el('a', { class: 'account-menu-item', href: '#saved', onclick: close }, icon('bookmark'), 'Việc đã lưu'),

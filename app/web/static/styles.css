@@ -833,15 +833,6 @@ dialog::backdrop { background: rgb(15 23 42 / 55%); backdrop-filter: none; }
 .status-filter[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
 .status-filter-count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: .75rem; text-align: center; }
 .status-filter[aria-pressed="true"] .status-filter-count { background: #ffffff2e; color: #fff; }
-.status-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; padding: 0 0 12px 10px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--status-tone, var(--line)); }
-.status-label { display: inline-flex; align-items: center; gap: 8px; font-size: .8125rem; font-weight: 600; color: var(--ink); }
-.status-select { min-height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: .875rem; }
-.status-stamp { font-size: .75rem; color: var(--muted); }
-.status-saved { --status-tone: #a5b694; }
-.status-applied { --status-tone: #4f7fb8; }
-.status-interviewing { --status-tone: #b8862f; }
-.status-offer { --status-tone: #2f8a57; }
-.status-rejected { --status-tone: #a8564d; }
 
 /* UI/UX audit: headings in empty states, match signal, clear-all filters */
 .quiet-state h2 { font-size: 16px; font-weight: 500; letter-spacing: -.02em; color: var(--ink); }
@@ -953,3 +944,68 @@ dialog::backdrop { background: rgb(15 23 42 / 55%); backdrop-filter: none; }
 .job-deadline.expired svg, .job-deadline.soon svg { color: currentColor; }
 .job-removed { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; background: #fdf1ee; color: #a03b25; font-size: .8125rem; line-height: 1.6; }
 .job-removed svg { width: 14px; height: 14px; flex: none; }
+
+/* Saved jobs: one compact card per job, status on the right, tinted by pipeline stage. */
+.saved-jobs { gap: 12px; }
+.saved-jobs .status-filters { margin-bottom: 4px; }
+.saved-card { position: relative; display: grid; gap: 14px; padding: 18px 20px 14px 22px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; transition: border-color 180ms ease, box-shadow 180ms ease; }
+.saved-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--status-tone); }
+.saved-card.status-saved::before { display: none; }
+.saved-card:hover { border-color: #b9c4d3; box-shadow: 0 4px 16px #0f172a0d; }
+.saved-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.saved-top .company-avatar { width: 44px; height: 44px; }
+.saved-copy { min-width: 0; }
+.saved-copy .job-title { font-size: 1.0625rem; font-weight: 600; -webkit-line-clamp: 2; }
+.saved-copy .company-name { margin: 2px 0 0; font-size: .875rem; color: var(--muted); }
+.saved-copy .job-meta { margin-top: 8px; gap: 6px 14px; font-size: .8125rem; }
+.saved-card .job-deadline.expired, .saved-card .job-deadline.soon { padding: 1px 8px; border-radius: 99px; }
+.saved-card .job-deadline.expired { background: #fdf1ee; }
+.saved-card .job-deadline.soon { background: #fdf6e7; }
+.saved-status { position: relative; display: inline-flex; align-items: center; }
+.status-dot { position: absolute; left: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--status-tone); pointer-events: none; }
+.saved-status .status-select { min-height: 34px; padding: 0 30px 0 28px; border: 1px solid transparent; border-radius: 99px; background: var(--status-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23475569' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center; color: var(--status-text); font-size: .8125rem; font-weight: 600; appearance: none; -webkit-appearance: none; cursor: pointer; }
+.saved-status .status-select:hover { border-color: var(--status-tone); }
+.saved-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); margin-left: 58px; }
+.saved-dates { font-size: .75rem; color: var(--muted); }
+.saved-actions { display: flex; align-items: center; gap: 18px; }
+.saved-actions .job-link, .saved-actions .text-button { font-size: .8125rem; min-height: 36px; }
+.saved-actions .text-button { display: inline-flex; align-items: center; gap: 6px; color: var(--color-primary, var(--green)); }
+.saved-actions svg { width: 14px; height: 14px; }
+.saved-actions .unsave-button { justify-content: center; width: 36px; color: var(--muted); border-radius: 8px; }
+.saved-actions .unsave-button:hover { color: #a03b25; background: #fdf1ee; }
+.status-saved { --status-tone: #94a3b8; --status-surface: #f1f5f9; --status-text: #334155; }
+.status-applied { --status-tone: #2563eb; --status-surface: #eff4ff; --status-text: #1e40af; }
+.status-interviewing { --status-tone: #d97706; --status-surface: #fef6e7; --status-text: #92400e; }
+.status-offer { --status-tone: #16a34a; --status-surface: #ecfdf3; --status-text: #166534; }
+.status-rejected { --status-tone: #b91c1c; --status-surface: #fdf1ef; --status-text: #991b1b; }
+@media (max-width: 640px) {
+  .saved-card { padding: 16px 16px 12px 18px; }
+  .saved-top { grid-template-columns: 38px minmax(0, 1fr); gap: 10px 12px; }
+  .saved-top .company-avatar { width: 38px; height: 38px; }
+  .saved-status { grid-column: 2; justify-self: start; }
+  .saved-bottom { margin-left: 0; }
+  .saved-actions { gap: 14px; }
+}
+
+/* Topbar: status pill and tools first, account last behind a divider. */
+.topbar .topbar-actions { gap: 6px; }
+.topbar .topbar-actions .connection { order: 1; gap: 8px; margin: 0 6px 0 0; padding: 5px 12px 5px 10px; border-radius: 99px; background: var(--color-success-surface); color: var(--color-success-text); font-size: .75rem; font-weight: 500; white-space: nowrap; }
+.topbar .topbar-actions .connection .dot { width: 7px; height: 7px; background: var(--color-accent); box-shadow: 0 0 0 3px #16a34a26; }
+.topbar .topbar-actions .connection.offline { background: #fef6e7; color: #92400e; }
+.topbar .topbar-actions .connection.offline .dot { background: #d97706; box-shadow: 0 0 0 3px #d9770626; }
+.topbar .topbar-actions #refresh-button { order: 2; }
+.topbar .topbar-actions #help-button { order: 3; }
+.topbar .topbar-actions .icon-button { width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--color-muted-foreground, var(--muted)); }
+.topbar .topbar-actions .icon-button:hover { background: var(--color-muted, var(--sage)); color: var(--ink); }
+.topbar .topbar-actions .icon-button svg { width: 18px; height: 18px; }
+.topbar .account-area { order: 4; display: flex; align-items: center; gap: 14px; margin-left: 6px; }
+.topbar .account-area::before { content: ""; width: 1px; height: 24px; background: var(--line); }
+.account-menu > summary { gap: 8px; min-height: 40px; padding: 4px 10px 4px 4px; border-color: transparent; border-radius: 99px; background: transparent; font-weight: 600; transition: background 150ms ease, border-color 150ms ease; }
+.account-menu > summary:hover, .account-menu[open] > summary { background: var(--color-muted, var(--sage)); }
+.account-menu > summary > svg { width: 14px; height: 14px; color: var(--muted); }
+.account-avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--color-primary, var(--green)); color: #fff; font-size: .8125rem; font-weight: 700; flex: none; }
+.account-menu-panel { border-radius: 10px; }
+@media (max-width: 640px) {
+  .topbar .account-area { margin-left: 2px; gap: 8px; }
+  .topbar .topbar-actions .connection { padding: 4px 10px 4px 8px; }
+}
