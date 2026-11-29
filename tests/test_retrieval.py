@@ -142,3 +142,50 @@ def test_mean_pooling_ignores_padding_and_normalizes_vectors(tmp_path: Path) -> 
 def test_search_contract_rejects_unbounded_or_unsupported_input(extra: dict) -> None:
     with pytest.raises(ValidationError):
         SearchRequest.model_validate(extra)
+
+
+def test_bm25_weights_a_title_mention_above_a_body_mention() -> None:
+    from dataclasses import replace
+
+    side = document("We use C# daily and know some Python", identity=1)
+    role = replace(
+        document("We build services all day long here", identity=2), title="Python Developer"
+    )
+    assert [hit.job_id for hit in bm25("Python", [side, role])] == [role.job_id, side.job_id]
+
+
+def test_skill_only_queries_put_required_skills_before_side_mentions() -> None:
+    from dataclasses import replace
+
+    from app.schemas.search import SourceSkillEvidence
+    from app.services.search.lexical import prefer_skill_matches
+    from app.services.search.service import query_skills
+
+    def evidence(requirement: str, field: str = "description") -> tuple[SourceSkillEvidence, ...]:
+        return (
+            SourceSkillEvidence(
+                slug="python",
+                source_field=field,
+                start=0,
+                end=6,
+                text="Python",
+                requirement=requirement,
+            ),
+        )
+
+    docs = [
+        replace(document("a", identity=1), skill_evidence=evidence("preferred")),
+        replace(document("b", identity=2)),
+        replace(document("c", identity=3), skill_evidence=evidence("negated")),
+        replace(document("d", identity=4), skill_evidence=evidence("required")),
+        replace(document("e", identity=5), skill_evidence=evidence("unspecified", "title")),
+    ]
+    ranking = [RankedHit(doc.job_id, 1.0 / (i + 1)) for i, doc in enumerate(docs)]
+    by_id = {doc.job_id: doc for doc in docs}
+    order = [hit.job_id.int for hit in prefer_skill_matches(ranking, by_id, {"python"})]
+    assert order == [4, 5, 1, 2, 3]
+    assert prefer_skill_matches(ranking, by_id, set()) == ranking
+    assert query_skills("Python") == {"python"}
+    assert query_skills("react, TypeScript") == {"react", "typescript"}
+    assert query_skills("Data Engineer") == set()
+    assert query_skills("python developer in Hanoi") == set()

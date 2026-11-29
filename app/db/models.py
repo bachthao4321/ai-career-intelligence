@@ -56,6 +56,8 @@ class Job(Base):
     workplace_type: Mapped[str] = mapped_column(String(20), server_default="unknown")
     language: Mapped[str | None] = mapped_column(String(2))
     structured_skills: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    # Set when the source stops listing a job that a user saved; unsaved ones are deleted.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Skill(Base):

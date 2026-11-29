@@ -1,4 +1,5 @@
 import asyncio
+import functools
 import math
 import re
 import time
@@ -10,9 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.core.config import Settings
 from app.db.models import VectorIndexState
+from app.ingestion.extraction import SkillCatalog
 from app.integrations.embeddings import Embedder, EmbeddingUnavailable, validate_vectors
 from app.integrations.llm.runtime import CallBudget
 from app.integrations.qdrant import QdrantStore, VectorBackendUnavailable
+from app.schemas.ingestion import alias_key
 from app.schemas.search import (
     RankedHit,
     RerankInfo,
@@ -24,7 +27,12 @@ from app.schemas.search import (
 )
 from app.services.search.documents import deduplicate, load_documents
 from app.services.search.indexing import namespace, version_key
-from app.services.search.lexical import bm25, reciprocal_rank_fusion, tokenize
+from app.services.search.lexical import (
+    bm25,
+    prefer_skill_matches,
+    reciprocal_rank_fusion,
+    tokenize,
+)
 from app.services.search.reranking import Reranker
 
 
@@ -40,6 +48,23 @@ MAX_PER_COMPANY = 2
 PER_COMPANY_FETCH = 6
 ROLE_WEIGHT = 1.0  # title + skills vector weight relative to the whole-posting mean
 SKILL_WEIGHT = 0.15  # bonus for extracted-skill overlap (Jaccard) when ranking neighbours
+
+
+@functools.cache
+def _skill_aliases() -> dict[str, str]:
+    return SkillCatalog.load().aliases
+
+
+def query_skills(query: str) -> set[str]:
+    """Skill slugs when the whole query is skill names ("Python", "react, typescript");
+    empty for anything else, so free-text queries keep their fused ranking."""
+    aliases = _skill_aliases()
+    whole = aliases.get(alias_key(query))
+    if whole:
+        return {whole}
+    parts = [part for part in re.split(r"[,/;]+|\s+", query) if part]
+    slugs = [aliases.get(alias_key(part)) for part in parts]
+    return {slug for slug in slugs if slug} if parts and all(slugs) else set()
 
 
 def unit(vector: list[float]) -> list[float]:
@@ -263,6 +288,7 @@ class SearchService:
             )
         else:
             ranking = dense if request.mode == "dense" else lexical
+        ranking = prefer_skill_matches(ranking, by_id, query_skills(request.query))
         rerank_info = RerankInfo()
         rerank_scores: dict[str, float] = {}
         if request.rerank:

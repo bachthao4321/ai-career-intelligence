@@ -126,3 +126,29 @@ export function translationProgress(elapsedMs, estimateMs) {
   if (elapsed < estimateMs) return Math.floor((90 * elapsed) / estimateMs);
   return Math.min(99, Math.floor(90 + 9 * (1 - Math.exp(-(elapsed - estimateMs) / estimateMs))));
 }
+
+export const SENIORITY_NAMES = { intern: 'Thực tập', junior: 'Junior', mid: 'Middle', senior: 'Senior', lead: 'Lead / Principal' };
+
+/** Local calendar date as YYYY-MM-DD, so a deadline "today" is still open. */
+export function localDate(now = new Date()) {
+  const pad = value => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** 'expired' after the deadline day, 'soon' within 7 days, 'open' otherwise; null when unknown. */
+export function deadlineState(deadline, today) {
+  if (!deadline || !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return null;
+  if (deadline < today) return 'expired';
+  const days = (Date.parse(`${deadline}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000;
+  return days <= 7 ? 'soon' : 'open';
+}
+
+/** "Senior · Từ 5 năm kinh nghiệm" from stated facts; empty when neither is stated. */
+export function levelText(facts) {
+  if (!facts) return '';
+  const parts = [];
+  if (SENIORITY_NAMES[facts.seniority]) parts.push(SENIORITY_NAMES[facts.seniority]);
+  const years = facts.experience_years_min;
+  if (Number.isInteger(years)) parts.push(years === 0 ? 'Không yêu cầu kinh nghiệm' : `Từ ${years} năm kinh nghiệm`);
+  return parts.join(' · ');
+}

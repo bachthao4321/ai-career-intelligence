@@ -19,13 +19,15 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.core.config import Settings
 from app.db.session import create_engine
 from app.ingestion.employers import fetch_employers
-from app.ingestion.service import import_records
+from app.ingestion.service import import_records, prune_missing
 from app.ingestion.sources import fetch_jobtech, fetch_remotive, load_records, write_snapshot
 from app.integrations.embeddings import EmbeddingUnavailable, LocalMiniLM
 from app.integrations.qdrant import QdrantStore, VectorBackendUnavailable
 from app.services.search.indexing import IndexAlreadyRunning, index_documents, namespace
 
 PUBLIC_SOURCES = ("jobtech", "remotive", "employers")
+# Sources whose snapshot is the complete current listing; others are partial feeds.
+COMPLETE_SNAPSHOTS = {"employers": "employer_ats"}
 MIN_INTERVAL_SECONDS = 900  # Be polite to source APIs: never poll more than every 15 minutes.
 SOURCE_ERRORS = (OSError, ValueError, KeyError, httpx.HTTPError, SQLAlchemyError)
 
@@ -49,13 +51,17 @@ async def import_source(engine: AsyncEngine, settings: Settings, source: str) ->
     if not records:
         return {"valid": 0, "skipped": len(errors)}
     report = await import_records(engine, records, settings)
-    return {
+    result = {
         "valid": len(records),
         "skipped": len(errors),
         "inserted": report.inserted,
         "updated": report.updated,
         "unchanged": report.unchanged,
     }
+    if source in COMPLETE_SNAPSHOTS:
+        pruned = await prune_missing(engine, COMPLETE_SNAPSHOTS[source], records)
+        result.update(deleted=pruned.deleted, marked_removed=pruned.marked_removed)
+    return result
 
 
 async def update_index(engine: AsyncEngine, settings: Settings) -> dict[str, Any]:

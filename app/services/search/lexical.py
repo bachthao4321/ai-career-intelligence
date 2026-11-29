@@ -59,13 +59,25 @@ def tokenize(text: str) -> list[str]:
     return [token for token in TOKEN.findall(lowered) if token not in STOPWORDS]
 
 
+# Extra weight for a term in the title (BM25F-style): a skill named in the title is the
+# role itself, while the same word deep in a long description is often a side mention.
+TITLE_BOOST = 2
+
+
 def bm25(query: str, documents: list[SearchDocument], *, limit: int = 50) -> list[RankedHit]:
-    """Positive-IDF BM25, k1=1.5, b=0.75; corpus is filtered and deduplicated first."""
+    """Positive-IDF BM25, k1=1.5, b=0.75; corpus is filtered and deduplicated first.
+
+    Title terms count ``1 + TITLE_BOOST`` times; document length stays the body length.
+    """
     terms = set(tokenize(query))
     if not terms or not documents:
         return []
     counters = {doc.job_id: Counter(tokenize(doc.text)) for doc in documents}
     lengths = {key: sum(counter.values()) for key, counter in counters.items()}
+    for doc in documents:
+        title = Counter(token for token in tokenize(doc.title) if token in terms)
+        for term, count in title.items():
+            counters[doc.job_id][term] += TITLE_BOOST * count
     average = sum(lengths.values()) / len(documents) or 1
     frequencies = {term: sum(term in counter for counter in counters.values()) for term in terms}
     hits: list[RankedHit] = []
@@ -116,3 +128,26 @@ def reciprocal_rank_fusion(
         (RankedHit(key, score) for key, score in totals.items()),
         key=lambda value: (-value.score, str(value.job_id)),
     )
+
+
+def skill_tier(document: SearchDocument, slugs: set[str]) -> int:
+    """0 per skill named in the title or required, 1 when only mentioned, 2 when absent."""
+    evidence = {item.slug: item for item in document.skill_evidence}
+    tier = 0
+    for slug in slugs:
+        item = evidence.get(slug)
+        if item is None or item.requirement == "negated":
+            tier += 2
+        elif item.source_field != "title" and item.requirement != "required":
+            tier += 1
+    return tier
+
+
+def prefer_skill_matches(
+    ranking: list[RankedHit], documents: dict[uuid.UUID, SearchDocument], slugs: set[str]
+) -> list[RankedHit]:
+    """Stable re-order for a query that only names skills: jobs that require the skill
+    come before jobs that merely mention it, which come before jobs that never do."""
+    if not slugs:
+        return ranking
+    return sorted(ranking, key=lambda hit: skill_tier(documents[hit.job_id], slugs))

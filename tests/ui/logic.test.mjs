@@ -129,3 +129,22 @@ test('translation progress is an estimate that never claims completion', async (
   assert.deepEqual(late, [...late].sort((a, b) => a - b));
   assert.ok(late.every(value => value >= 90 && value <= 99));
 });
+
+import { deadlineState, levelText, localDate } from '../../app/web/static/logic.mjs';
+
+test('deadlines expire only after their day and unknown dates never count as expired', () => {
+  assert.equal(deadlineState('2026-11-24', '2026-11-25'), 'expired');
+  assert.equal(deadlineState('2026-11-25', '2026-11-25'), 'soon');
+  assert.equal(deadlineState('2026-12-02', '2026-11-25'), 'soon');
+  assert.equal(deadlineState('2026-12-03', '2026-11-25'), 'open');
+  assert.equal(deadlineState(null, '2026-11-25'), null);
+  assert.equal(deadlineState('soon', '2026-11-25'), null);
+  assert.equal(localDate(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
+});
+
+test('level text shows only stated seniority and experience', () => {
+  assert.equal(levelText({ seniority: 'senior', experience_years_min: 5 }), 'Senior · Từ 5 năm kinh nghiệm');
+  assert.equal(levelText({ seniority: 'unknown', experience_years_min: 0 }), 'Không yêu cầu kinh nghiệm');
+  assert.equal(levelText({ seniority: 'unknown', experience_years_min: null }), '');
+  assert.equal(levelText(null), '');
+});

@@ -7,9 +7,9 @@
   <meta name="description" content="Tìm việc IT, xem thống kê tuyển dụng và so sánh kỹ năng trong CV với từng vị trí.">
   <title>CareerLens — Bước tiếp theo của bạn</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/styles.css?v=20261125-1">
-  <link rel="stylesheet" href="/assets/fonts/fonts.css?v=20261125-1">
-  <script type="module" src="/assets/app.js?v=20261125-1"></script>
+  <link rel="stylesheet" href="/assets/styles.css?v=20261127-3">
+  <link rel="stylesheet" href="/assets/fonts/fonts.css?v=20261127-3">
+  <script type="module" src="/assets/app.js?v=20261127-3"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Đến nội dung chính</a>
@@ -39,16 +39,21 @@
           </div>
 
         </form>
-        <div class="suggestions"><span>Thử tìm</span><button class="suggestion" data-query="Python">Python</button><button class="suggestion" data-query="Backend">Backend</button><button class="suggestion" data-query="Data Engineer">Data Engineer</button><button class="suggestion" data-query="DevOps">DevOps</button></div>
+        <div class="suggestions"><span>Thử tìm</span><button class="suggestion" data-query="Python">Python</button><button class="suggestion" data-query="Backend">Backend</button><button class="suggestion" data-query="Data Engineer">Data Engineer</button><button class="suggestion" data-query="DevOps">DevOps</button><button class="suggestion" data-query="AI Engineer">AI Engineer</button></div>
 
         <div class="search-workspace">
           <details id="filter-panel" class="filter-panel" open>
             <summary><span>Bộ lọc <span id="filter-count" class="filter-count" hidden></span></span><span data-icon="chevron-down"></span></summary>
             <div class="filter-panel-body">
           <div class="search-filters">
+            <div class="filter-field"><label for="filter-country">Quốc gia</label><div class="filter-control"><span data-icon="pin"></span><select id="filter-country" form="search-form"><option value="">Tất cả</option><option value="vn">Việt Nam</option><option value="se">Thụy Điển</option><option value="intl">Remote quốc tế</option></select></div></div>
             <div class="filter-field"><label for="filter-source">Nguồn tuyển dụng</label><div class="filter-control"><span data-icon="globe"></span><select id="filter-source" form="search-form"><option value="">Tất cả</option></select></div></div>
             <div class="filter-field"><label for="filter-workplace">Hình thức làm việc</label><div class="filter-control"><span data-icon="briefcase"></span><select id="filter-workplace" form="search-form"><option value="">Tất cả</option><option value="remote">Từ xa</option><option value="hybrid">Kết hợp từ xa và văn phòng</option><option value="onsite">Tại văn phòng</option><option value="unknown">Chưa có thông tin</option></select></div></div>
+            <div class="filter-field"><label for="filter-seniority">Cấp bậc</label><div class="filter-control"><span data-icon="layers"></span><select id="filter-seniority" form="search-form"><option value="">Tất cả</option><option value="intern">Thực tập</option><option value="junior">Junior</option><option value="mid">Middle</option><option value="senior">Senior</option><option value="lead">Lead / Principal</option></select></div></div>
+            <div class="filter-field"><label for="filter-experience">Kinh nghiệm yêu cầu</label><div class="filter-control"><span data-icon="clock"></span><select id="filter-experience" form="search-form"><option value="">Tất cả</option><option value="0">Không yêu cầu</option><option value="1">Tối đa 1 năm</option><option value="2">Tối đa 2 năm</option><option value="3">Tối đa 3 năm</option><option value="5">Tối đa 5 năm</option></select></div></div>
+            <p class="filter-hint">Cấp bậc và kinh nghiệm chỉ tính các tin có ghi rõ.</p>
             <div class="filter-field skill-filter"><label for="filter-skill">Kỹ năng trong tin</label><div class="filter-control"><select id="filter-skill" form="search-form"><option value="">Tất cả</option></select></div></div>
+            <label class="filter-toggle"><input type="checkbox" id="filter-active" form="search-form" checked> Ẩn tin đã hết hạn nộp</label>
           </div>
           <div class="search-tools filter-tools"><details class="search-options"><summary>Tùy chọn tìm kiếm <span data-icon="chevron-down"></span></summary><div class="options-content"><label for="search-mode">Cách tìm</label><select id="search-mode" form="search-form"><option value="hybrid" selected>Từ khóa và ý nghĩa</option><option value="bm25">Theo từ khóa</option><option value="dense">Theo ý nghĩa</option></select><span>Tìm theo ý nghĩa giúp tìm cả những tin dùng cách diễn đạt khác. Nếu chưa sẵn sàng, chế độ kết hợp sẽ dùng từ khóa.</span></div></details><button class="text-button reset-button" id="reset-filters" type="button"><span data-icon="refresh"></span> Đặt lại tất cả</button></div>
           <button class="button primary filter-apply" type="submit" form="search-form">Xem kết quả <span data-icon="arrow-right"></span></button>
