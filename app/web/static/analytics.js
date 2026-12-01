@@ -1,5 +1,5 @@
-import { $, api, el, icon, emptyState, loading, busy, jobCard, skillName, warningText, link } from './ui.js?v=20261127-3';
-import { number, sourceName, workplaceName, columnLabel, questionCompletion } from './logic.mjs?v=20261127-3';
+import { $, api, el, icon, emptyState, loading, busy, jobCard, skillName, warningText, link } from './ui.js?v=20261201-1';
+import { number, sourceName, workplaceName, columnLabel, questionCompletion } from './logic.mjs?v=20261201-1';
 
 export function initAnalytics(context) {
   let controller = null;
@@ -41,6 +41,10 @@ export function initAnalytics(context) {
     $('question-suggestion-toggle').setAttribute('aria-expanded', 'false');
     document.querySelector('.question-suggestions').hidden = answer.status === 'ok';
     if (answer.status !== 'ok') {
+      if ((answer.warnings || []).includes('model_unavailable_or_invalid_output')) {
+        host.replaceChildren(emptyState('Chưa kết nối được trợ lý phân tích câu hỏi', 'Mô hình ngôn ngữ đang không phản hồi nên chưa hiểu được câu hỏi tự do. Các câu hỏi mẫu phía trên vẫn dùng được; bạn có thể thử lại câu hỏi này sau.', 'info', null, 'h2'));
+        return;
+      }
       host.replaceChildren(emptyState(answer.status === 'needs_clarification' ? 'Bạn muốn hỏi cụ thể về điều gì?' : answer.status === 'rejected' ? 'Hãy thử câu hỏi đơn giản hơn' : 'Chưa tải được thống kê', answer.status === 'needs_clarification' ? 'Bạn có thể chọn một câu hỏi mẫu phía trên. Những yêu cầu phức tạp có thể chưa được hỗ trợ.' : answer.answer, 'info', null, 'h2'));
       return;
     }
