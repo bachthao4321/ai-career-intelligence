@@ -123,6 +123,28 @@ node --test tests/ui/*.test.mjs
 
 CI runs all of the above, including integration tests against real PostgreSQL and Qdrant, with no API keys. Integration tests write only to throwaway schemas.
 
+## Search evaluation
+
+30 queries in English, Swedish and Vietnamese ([`eval/retrieval/queries.tsv`](eval/retrieval/queries.tsv)) were run in every mode. The top 10 results of each mode were pooled and graded 0–2 (579 judgments, [`eval/retrieval/qrels.json`](eval/retrieval/qrels.json)). Snapshot: 2,208 listings, 1 December 2026.
+
+| Mode | nDCG@10 | MRR@10 | Recall@10 |
+|---|---|---|---|
+| BM25 | 0.701 | 0.900 | 0.558 |
+| Dense (multilingual MiniLM) | 0.672 | 0.833 | 0.561 |
+| **Hybrid (weighted RRF)** | **0.755** | **0.917** | **0.601** |
+
+Hybrid improves nDCG@10 by 7.8% over BM25 and by 12.4% over dense retrieval. Two caveats:
+
+- An AI assistant graded the results from their titles, and the author then reviewed the grades. With a single reviewer, treat them as a regression baseline rather than a multi-annotator benchmark.
+- Vietnamese queries are the weak spot. BM25 matches common Vietnamese words in Vietnamese postings, so hybrid scores 0 on two of the four Vietnamese queries, where dense alone does better.
+
+```bash
+uv run --frozen python -m app.cli search evaluate eval/retrieval/qrels.json --per-query
+uv run --frozen python -m app.cli search pool eval/retrieval/queries.tsv > pool.json   # candidates to label
+```
+
+Results without a grade count as not relevant. `judged_at_10` shows how much of each ranking was labelled, so a corpus that has changed since labelling shows up in the report.
+
 ## Deploying
 
 `compose.production.yaml` is a standalone production stack:
@@ -145,6 +167,6 @@ Then load data through `/admin/import` and build the index with `/admin/index`, 
 ## Limitations
 
 - The local snapshot has about 900 postings. Most come from JobTech (Sweden), so it does not yet represent the Vietnamese market.
-- Search quality has not been measured against human-reviewed relevance labels.
+- Search relevance labels were drafted by an AI assistant and reviewed by one person (see [Search evaluation](#search-evaluation)).
 - Skills are what a posting *mentions*. A skill missing from a CV does not mean the candidate lacks it, and match scores are heuristics, not hiring probabilities.
 - Job data stays local and is never committed. Sources whose terms do not allow redistribution are hidden outside local mode and are never sent to an external model.

@@ -135,10 +135,29 @@ RUN_INTEGRATION=1 uv run --frozen pytest -m integration   # cần stack Docker �
 
 Integration test chỉ ghi vào schema tạm, nhưng đừng chạy với database production. CI chạy toàn bộ các bước trên mà không cần API key.
 
+## Đánh giá chất lượng tìm kiếm
+
+Bộ đánh giá gồm 30 câu truy vấn bằng tiếng Anh, tiếng Thụy Điển và tiếng Việt ([`eval/retrieval/queries.tsv`](eval/retrieval/queries.tsv)), chạy trên cả ba chế độ. Top 10 kết quả của mỗi chế độ được gộp lại và chấm điểm 0–2, tổng cộng 579 nhãn ([`eval/retrieval/qrels.json`](eval/retrieval/qrels.json)). Dữ liệu: 2.208 tin, ngày 01/12/2026.
+
+| Chế độ | nDCG@10 | MRR@10 | Recall@10 |
+|---|---|---|---|
+| BM25 | 0.701 | 0.900 | 0.558 |
+| Dense (MiniLM đa ngôn ngữ) | 0.672 | 0.833 | 0.561 |
+| **Hybrid (RRF có trọng số)** | **0.755** | **0.917** | **0.601** |
+
+Hybrid cao hơn BM25 7,8% và cao hơn dense 12,4% về nDCG@10. Có hai lưu ý:
+
+- AI chấm nhãn dựa trên tiêu đề, sau đó tác giả duyệt lại. Vì chỉ có một người duyệt, nên dùng bộ nhãn làm mốc để phát hiện chất lượng giảm sút, chưa phải benchmark nhiều người chấm.
+- Truy vấn tiếng Việt là điểm yếu. BM25 khớp các từ tiếng Việt thông dụng có trong tin tuyển dụng tiếng Việt, nên hybrid được 0 điểm ở 2/4 câu tiếng Việt, trong khi dense dùng riêng cho kết quả tốt hơn.
+
+```bash
+uv run --frozen python -m app.cli search evaluate eval/retrieval/qrels.json --per-query
+```
+
 ## Lưu ý quan trọng
 
 - **Dữ liệu chỉ nằm trên máy local**, không có trong Git. Snapshot local có khoảng 900 tin, chủ yếu từ JobTech, nên chưa đại diện cho thị trường Việt Nam.
 - **Nguồn chỉ dùng cho nghiên cứu cá nhân** (điều khoản không cho phép phân phối lại) bị ẩn khi chạy ngoài môi trường local và không bao giờ gửi tới model bên ngoài.
-- **Chất lượng search** mới được đo trên 60 câu hỏi với nhãn tự động (silver), chưa có người duyệt.
+- **Chất lượng search** được đo trên 30 câu truy vấn. Nhãn do AI chấm và một người duyệt lại (xem mục Đánh giá chất lượng tìm kiếm).
 - **Kỹ năng** là những gì được nhắc trong tin. Kỹ năng không xuất hiện trong CV không có nghĩa là ứng viên không biết. Điểm match chỉ là heuristic, không phải xác suất được tuyển.
 - Các con số trong mô tả dự án ban đầu (1.081 jobs, 323 tests...) chỉ là mốc tham chiếu, **không phải** kết quả của repo này. Chỉ đưa thành tích vào CV khi có dữ liệu và artifact chứng minh.
