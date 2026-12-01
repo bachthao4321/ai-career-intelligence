@@ -1,9 +1,9 @@
-import { $, api, el, icon, removedNote, hydrateIcons, tag, skillName, avatar, meta, link, sourceBadge, jobPresentation, clearJobPresentationCache, loading, emptyState, openDialog, toast } from './ui.js?v=20261127-3';
-import { number, sourceName, workplaceName, date, duration, descriptionSegments, descriptionText, skillLabel, requirementTone, translationEstimateMs, levelText, translationProgress } from './logic.mjs?v=20261127-3';
-import { initJobs } from './jobs.js?v=20261127-3';
-import { initAnalytics } from './analytics.js?v=20261127-3';
-import { initCV } from './cv.js?v=20261127-3';
-import { initAccount } from './account.js?v=20261127-3';
+import { $, api, el, icon, removedNote, hydrateIcons, tag, skillName, avatar, meta, link, sourceBadge, jobPresentation, clearJobPresentationCache, loading, emptyState, openDialog, toast } from './ui.js?v=20261201-1';
+import { number, sourceName, workplaceName, date, duration, descriptionSegments, descriptionText, skillLabel, requirementTone, translationEstimateMs, levelText, translationProgress } from './logic.mjs?v=20261201-1';
+import { initJobs } from './jobs.js?v=20261201-1';
+import { initAnalytics } from './analytics.js?v=20261201-1';
+import { initCV } from './cv.js?v=20261201-1';
+import { initAccount } from './account.js?v=20261201-1';
 
 hydrateIcons();
 // Scroll offsets follow the actual sticky navigation height, including text scaling.

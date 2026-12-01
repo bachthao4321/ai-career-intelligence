@@ -83,3 +83,45 @@ async def test_vanished_listings_are_deleted_unless_saved_and_return_when_relist
             select(Job.removed_at).where(Job.source_job_id == "greenhouse:acme:3")
         )
     assert removed is None
+
+
+async def test_analytics_views_skip_removed_listings_and_public_hides_employer_ats(
+    isolated_database: tuple[AsyncEngine, str], settings: Settings, record: JobRecord
+) -> None:
+    engine, url = isolated_database
+    config = settings.model_copy(update={"database_url": SecretStr(url), "app_env": "local"})
+    rows = [
+        record.model_copy(
+            update={
+                "source": source,
+                "source_job_id": name,
+                "title": name,
+                "description": record.description + " " + name,
+            }
+        )
+        for source, name in (
+            ("jobtech", "listed"),
+            ("jobtech", "removed"),
+            ("employer_ats", "employer:1"),
+        )
+    ]
+    await import_records(engine, rows, config)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE jobs SET removed_at = now() WHERE source_job_id = 'removed'")
+        )
+        local = set(
+            (await connection.execute(text("SELECT title FROM analytics_local_jobs"))).scalars()
+        )
+        public = set(
+            (await connection.execute(text("SELECT title FROM analytics_public_jobs"))).scalars()
+        )
+        skills = await connection.scalar(
+            text(
+                "SELECT count(DISTINCT s.job_id) FROM analytics_local_job_skills s "
+                "JOIN jobs j ON j.id = s.job_id WHERE j.source_job_id = 'removed'"
+            )
+        )
+    assert local == {"listed", "employer:1"}
+    assert public == {"listed"}
+    assert skills == 0
