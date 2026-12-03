@@ -180,6 +180,9 @@ async def test_country_filter_reads_locations_in_each_source_format(
                 assert response.status_code == 200, response.text
                 return {item["title"] for item in response.json()["items"]}
 
+            for spelling in ("TP. Hồ Chí Minh", "ho chi minh", "HCMC", "Sài Gòn"):
+                page = client.get("/platform/jobs", params={"limit": 20, "location": spelling})
+                assert {item["title"] for item in page.json()["items"]} == {"saigon", "hcmc"}
             assert titles("vn") == {"saigon", "hanoi", "hcmc"}
             assert titles("se") == {"stockholm"}
             assert titles("intl") == {"remote"}

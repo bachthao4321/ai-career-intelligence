@@ -4,11 +4,12 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Row, Select, and_, func, select, text, true
+from sqlalchemy import Row, Select, and_, func, or_, select, text, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.countries import COUNTRY_PATTERNS
+from app.core.places import place_spellings
 from app.core.policies import LOCAL_ONLY_SOURCES, LOCAL_ONLY_URL_PATTERN
 from app.db.models import Job, JobFact, JobSkill, Skill
 from app.schemas.search import SearchFilters
@@ -33,7 +34,10 @@ def filtered_jobs(environment: str, filters: SearchFilters) -> Select[tuple[Job]
     if filters.source:
         statement = statement.where(Job.source == filters.source)
     if filters.location:
-        statement = statement.where(Job.location.icontains(filters.location, autoescape=True))
+        spellings = place_spellings(filters.location)
+        statement = statement.where(
+            or_(*(Job.location.icontains(name, autoescape=True) for name in spellings))
+        )
     if filters.workplace_type:
         statement = statement.where(Job.workplace_type == filters.workplace_type)
     if filters.country:
