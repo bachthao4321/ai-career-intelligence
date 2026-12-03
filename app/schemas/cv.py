@@ -61,6 +61,8 @@ class CVUploaded(CVView):
 class MatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     target_role: str | None = Field(default=None, min_length=2, max_length=200)
+    # Restrict to listings whose title falls in a suggested role family (RoleSuggestion.key).
+    role: str | None = Field(default=None, pattern=r"^[a-z_]{2,30}$")
     top_k: int = Field(default=5, ge=1, le=20)
     filters: SearchFilters = Field(default_factory=SearchFilters)
 
@@ -106,3 +108,40 @@ class MatchReport(BaseModel):
     filters: SearchFilters
     items: list[CVJobMatch]
     warnings: list[str]
+
+
+class SkillGroup(BaseModel):
+    key: str
+    label: str
+    skills: list[str]
+
+
+class ExperienceEstimate(BaseModel):
+    years: int = Field(ge=0, le=60)
+    level: Literal["intern", "junior", "mid", "senior"]
+    # "stated": the CV says "N years of experience"; "date_ranges": span of work dates.
+    basis: Literal["stated", "date_ranges"]
+    evidence: str = Field(max_length=200)
+
+
+class CVSummary(BaseModel):
+    skill_groups: list[SkillGroup]
+    experience: ExperienceEstimate | None
+
+
+class RoleSuggestion(BaseModel):
+    key: str
+    label: str
+    stated_in_cv: bool  # the CV names this role itself
+    matching_listings: int  # listings sharing at least two CV skills
+    good_fit_listings: int  # of those, listings whose skills the CV covers at least half
+    fit: float  # ranking score: job coverage combined with how much of the CV is used
+    average_coverage: float  # mean coverage of the family's best-matching listings
+    top_shared_skills: list[str]
+    common_gaps: list[str]
+
+
+class CVInsights(BaseModel):
+    summary: CVSummary
+    roles: list[RoleSuggestion]
+    eligible_listings: int

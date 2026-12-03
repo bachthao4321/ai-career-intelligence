@@ -152,3 +152,17 @@ export function levelText(facts) {
   if (Number.isInteger(years)) parts.push(years === 0 ? 'Không yêu cầu kinh nghiệm' : `Từ ${years} năm kinh nghiệm`);
   return parts.join(' · ');
 }
+
+// CV insights: compact one-line summaries so the panel never needs scrolling.
+export const CV_LEVELS = { intern: 'Thực tập / Fresher', junior: 'Junior', mid: 'Middle', senior: 'Senior' };
+export const ROLE_QUERIES = {
+  ml_ai: 'AI Engineer', data_engineer: 'Data Engineer', data_analyst: 'Data Analyst', devops: 'DevOps Engineer',
+  mobile: 'Mobile Developer', fullstack: 'Fullstack Developer', frontend: 'Frontend Developer', backend: 'Backend Developer',
+  qa: 'QA Engineer', embedded: 'Embedded Software Engineer', security: 'Security Engineer', software: 'Software Engineer',
+};
+export function experienceLine(experience) {
+  if (!experience) return 'Chưa xác định';
+  const years = experience.years < 1 ? 'Dưới 1 năm' : `~${experience.years} năm`;
+  return `${years} · ${CV_LEVELS[experience.level] || experience.level}`;
+}
+export function percent(value) { return `${Math.round((value || 0) * 100)}%`; }

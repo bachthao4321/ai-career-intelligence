@@ -95,8 +95,18 @@ async def test_api_upload_match_and_delete_with_private_source_isolation(
                 ).json()["items"]
                 == []
             )
+            # The fixture title is not a mobile role, so the family filter excludes it.
+            response = client.post(path + "/matches", json={"role": "mobile"}, headers=headers)
+            assert response.status_code == 200 and response.json()["items"] == []
+            assert client.post(path + "/insights", json={}, headers=wrong).status_code == 404
+            response = client.post(path + "/insights", json={}, headers=headers)
+            assert response.status_code == 200, response.text
+            insights = response.json()
+            assert insights["eligible_listings"] == 2
+            assert any("python" in g["skills"] for g in insights["summary"]["skill_groups"])
             assert client.delete(path, headers=headers).status_code == 204
             assert client.get(path, headers=headers).status_code == 404
+            assert client.post(path + "/insights", json={}, headers=headers).status_code == 404
             assert client.post(path + "/matches", json={}, headers=headers).status_code == 404
 
     await asyncio.to_thread(exercise)

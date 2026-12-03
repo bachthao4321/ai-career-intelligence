@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import Settings
 from app.db.models import Job
-from app.ingestion.service import import_records, prune_missing
+from app.ingestion.service import import_records, prune_missing, retire_stale
 from app.main import create_app
 from app.schemas.ingestion import JobRecord
 
@@ -125,3 +125,65 @@ async def test_analytics_views_skip_removed_listings_and_public_hides_employer_a
     assert local == {"listed", "employer:1"}
     assert public == {"listed"}
     assert skills == 0
+
+
+async def test_partial_feeds_retire_listings_that_are_old_or_past_deadline(
+    isolated_database: tuple[AsyncEngine, str], settings: Settings, record: JobRecord
+) -> None:
+    engine, url = isolated_database
+    config = settings.model_copy(update={"database_url": SecretStr(url), "app_env": "local"})
+    names = ("fresh", "old", "expired", "old-saved", "other-source")
+    await import_records(
+        engine,
+        [
+            record.model_copy(
+                update={
+                    "source": "remotive" if name == "other-source" else "jobtech",
+                    "source_job_id": name,
+                    "title": name,
+                    "description": record.description + " " + name,
+                }
+            )
+            for name in names
+        ],
+        config,
+    )
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                "UPDATE jobs SET fetched_at = now() - interval '30 days' "
+                "WHERE source_job_id IN ('old', 'old-saved', 'other-source')"
+            )
+        )
+        await connection.execute(
+            text(
+                "UPDATE job_facts f SET application_deadline = current_date - 1 FROM jobs j "
+                "WHERE f.job_id = j.id AND j.source_job_id = 'expired'"
+            )
+        )
+        user = await connection.scalar(
+            text(
+                "INSERT INTO users (email, username, password_hash) "
+                "VALUES ('keep@example.invalid', 'keeper', 'x') RETURNING id"
+            )
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO saved_jobs (user_id, job_id) "
+                "SELECT :user, id FROM jobs WHERE source_job_id = 'old-saved'"
+            ),
+            {"user": user},
+        )
+
+    report = await retire_stale(engine, "jobtech", max_age_days=14)
+
+    assert (report.deleted, report.marked_removed) == (2, 1)
+    async with engine.connect() as connection:
+        rows = dict(
+            (
+                await connection.execute(
+                    text("SELECT source_job_id, removed_at IS NOT NULL FROM jobs")
+                )
+            ).all()
+        )
+    assert rows == {"fresh": False, "old-saved": True, "other-source": False}
