@@ -1,15 +1,16 @@
-import { $, api, el, icon, tag, jobHeading, link, skillName, emptyState, loading, notice, busy, warningText, openDialog, toast } from './ui.js?v=20261201-1';
-import { savedCredential, time, date, number, skillLabel } from './logic.mjs?v=20261201-1';
+import { $, api, el, icon, tag, jobHeading, link, skillName, emptyState, loading, notice, busy, warningText, openDialog, toast } from './ui.js?v=20261202-3';
+import { savedCredential, time, date, number, skillLabel, experienceLine, compactList, percent, ROLE_QUERIES } from './logic.mjs?v=20261202-3';
 
 const SESSION_KEY = 'careerlens.cv.v1';
 export function initCV(context) {
-  let credentials = null, profile = null, uploading = false, matching = null;
+  let credentials = null, profile = null, uploading = false, matching = null, role = null;
   function remember(value) { try { if (value) sessionStorage.setItem(SESSION_KEY, JSON.stringify(value)); else sessionStorage.removeItem(SESSION_KEY); } catch {} }
   function wipe(message = '') {
     matching?.abort(); matching = null;
-    credentials = null; profile = null; remember(null);
+    credentials = null; profile = null; role = null; remember(null);
     $('cv-active').hidden = true; $('cv-empty').hidden = false;
     $('cv-skills').replaceChildren(); $('cv-pages').replaceChildren(); $('cv-expiry').textContent = '';
+    $('cv-insights').replaceChildren(); $('cv-insights').hidden = true;
     $('cv-match-results').replaceChildren(emptyState('Hồ sơ đã sẵn sàng.', 'Chọn “Đối chiếu” để tìm việc làm liên quan đến CV.', 'scan'));
     $('cv-match-results').setAttribute('aria-busy', 'false');
     $('match-form').reset(); $('cv-file').value = '';
@@ -44,6 +45,41 @@ export function initCV(context) {
     $('cv-pages').replaceChildren(...profile.pages.map(page => el('section', {}, el('h3', { class: 'cv-page-label', text: `TRANG ${page.number}` }), el('pre', { class: 'cv-page-text', text: page.text || 'Trang này chưa có văn bản được đọc.' }))), el('p', { class: 'report-note', text: warningText(profile.warnings) }));
     expiry();
   }
+  const nameOf = slug => profile?.skills.find(item => item.slug === slug)?.name || skillName(slug, context.overview());
+  function renderInsights(data) {
+    const host = $('cv-insights');
+    const { experience, skill_groups: groups } = data.summary;
+    const head = el('div', { class: 'insights-head' }, el('h2', { text: 'Tóm tắt CV' }),
+      el('span', { class: 'insights-experience', title: experience ? `Ước đoán từ: “${experience.evidence}”${experience.basis === 'date_ranges' ? ' (mốc thời gian làm việc)' : ''}` : 'CV không nêu số năm hoặc mốc thời gian làm việc' }, icon('clock'), experienceLine(experience), experience ? el('em', { text: ' (ước đoán)' }) : null));
+    const rows = el('dl', { class: 'insights-groups' }, ...groups.map(group => {
+      const list = compactList(group.skills.map(nameOf));
+      return el('div', { title: list.all }, el('dt', { text: group.label }), el('dd', {}, list.shown, list.more ? el('span', { class: 'insights-more', text: ` +${list.more}` }) : null));
+    }));
+    const roles = data.roles.length
+      ? el('div', { class: 'insights-roles' }, ...data.roles.map(item => {
+        const gaps = item.common_gaps.map(nameOf).join(', ');
+        const fill = el('span', { class: 'bar-fill' }); fill.style.width = percent(item.fit);
+        return el('button', { class: 'role-chip', type: 'button', title: `Đối chiếu CV với các tin ${item.label}`, onclick: () => { $('target-role').value = ROLE_QUERIES[item.key] || item.label; role = item.key; match(); } },
+          el('span', { class: 'role-top' }, el('strong', { text: item.label }), el('span', { class: 'role-fit', text: `khớp ${percent(item.fit)}` })),
+          el('span', { class: 'bar-track', 'aria-hidden': 'true' }, fill),
+          el('span', { class: 'role-meta', text: `${item.stated_in_cv ? 'CV ghi vị trí này · ' : ''}${number(item.matching_listings)} tin liên quan${gaps ? ` · hay thiếu: ${gaps}` : ''}` }));
+      }))
+      : el('p', { class: 'report-note', text: 'Chưa đủ kỹ năng trong CV để gợi ý vị trí. Bạn vẫn có thể nhập vị trí muốn tìm bên dưới.' });
+    host.replaceChildren(head, groups.length ? rows : null, el('h3', { class: 'insights-subtitle', text: 'Vị trí phù hợp' }), roles,
+      el('p', { class: 'insights-note', text: `Dựa trên ${number(data.eligible_listings)} tin hiện có. Bấm một vị trí để đối chiếu. Mức khớp so kỹ năng, không phải khả năng được tuyển.` }));
+    host.hidden = false;
+  }
+  async function loadInsights() {
+    const current = credentials && { ...credentials };
+    if (!current || !profile) return;
+    $('cv-insights').hidden = false; $('cv-insights').replaceChildren(loading('Đang tóm tắt CV…'));
+    try {
+      const data = await api(`/cv/${current.id}/insights`, { method: 'POST', headers: authorization(current), json: {} });
+      if (credentials?.id === current.id) renderInsights(data);
+    } catch (error) {
+      if (credentials?.id === current.id) $('cv-insights').replaceChildren(el('p', { class: 'report-note', text: `Chưa tóm tắt được CV. ${error.message}` }));
+    }
+  }
   function matchCard(job) {
     const shared = job.matched_skills.length, total = shared + job.skills_not_seen_in_cv.length;
     const coverage = el('div', { class: 'coverage' });
@@ -64,6 +100,7 @@ export function initCV(context) {
     const currentCredentials = { ...credentials };
     const json = { top_k: 5, filters: {} };
     if (target) json.target_role = target;
+    if (role) json.role = role;
     if ($('cv-location').value.trim()) json.filters.location = $('cv-location').value.trim();
     busy($('match-submit'), true, 'Đang đối chiếu');
     $('cv-match-results').setAttribute('aria-busy', 'true'); $('cv-match-results').replaceChildren(loading('Đang tìm việc làm liên quan đến CV…'));
@@ -92,6 +129,8 @@ export function initCV(context) {
       const data = await api('/cv', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file });
       credentials = { id: data.id, token: data.access_token, expires_at: data.expires_at };
       showProfile(data); notice($('cv-message'), ''); toast('Đã đọc CV. Bạn có thể mở từng kỹ năng để xem đoạn trích.');
+      // One after the other: the server runs only two CV computations at a time.
+      await loadInsights();
       if (profile?.skills.length) await match();
     } catch (error) { notice($('cv-message'), error.message, 'error'); }
     finally { uploading = false; $('cv-file').disabled = false; $('drop-zone').setAttribute('aria-busy', 'false'); $('cv-file').value = ''; }
@@ -100,6 +139,8 @@ export function initCV(context) {
   for (const event of ['dragenter', 'dragover']) $('drop-zone').addEventListener(event, event => { event.preventDefault(); if (!uploading) $('drop-zone').classList.add('dragging'); });
   for (const event of ['dragleave', 'drop']) $('drop-zone').addEventListener(event, event => { event.preventDefault(); $('drop-zone').classList.remove('dragging'); });
   $('drop-zone').addEventListener('drop', event => { if (event.dataTransfer.files.length > 1) notice($('cv-message'), 'Hãy chọn một CV mỗi lần.', 'warning'); else upload(event.dataTransfer.files[0]); });
+  // Typing a role replaces the suggested family.
+  $('target-role').addEventListener('input', () => { role = null; });
   $('match-form').addEventListener('submit', event => { event.preventDefault(); match(); });
   $('delete-cv').addEventListener('click', () => { if (credentials && !expiry()) openDialog('delete-dialog'); });
   $('confirm-delete-cv').addEventListener('click', async () => {
@@ -116,7 +157,7 @@ export function initCV(context) {
     if (!stored) { remember(null); return; }
     credentials = stored; uploading = true; $('cv-file').disabled = true;
     notice($('cv-message'), 'Đang khôi phục phiên CV trong tab này…');
-    try { showProfile(await api(`/cv/${stored.id}`, { headers: authorization(stored) })); notice($('cv-message'), ''); }
+    try { showProfile(await api(`/cv/${stored.id}`, { headers: authorization(stored) })); notice($('cv-message'), ''); loadInsights(); }
     catch (error) { if (error.status === 404) wipe('Phiên CV trước đã hết hạn hoặc đã bị xóa.'); else { wipe(); remember(stored); notice($('cv-message'), 'Chưa khôi phục được hồ sơ. Phiên cũ vẫn được giữ trong tab; hãy thử tải lại trang khi máy chủ sẵn sàng.', 'error'); } }
     finally { uploading = false; $('cv-file').disabled = false; }
   })();

@@ -7,7 +7,16 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.deps import get_services
-from app.schemas.cv import MAX_PDF_BYTES, CVError, CVUploaded, CVView, MatchReport, MatchRequest
+from app.schemas.cv import (
+    MAX_PDF_BYTES,
+    CVError,
+    CVInsights,
+    CVUploaded,
+    CVView,
+    MatchReport,
+    MatchRequest,
+)
+from app.schemas.search import SearchFilters
 from app.services.cv.service import CVCapacityReached, CVNotFound, CVService
 from app.services.search.documents import CorpusTooLarge
 
@@ -106,6 +115,26 @@ async def match_cv(
 ) -> MatchReport:
     try:
         return await service(request).match(cv_id, token, body)
+    except CVNotFound as exc:
+        raise HTTPException(404, "CV not found or expired") from exc
+    except CorpusTooLarge as exc:
+        raise HTTPException(422, "Corpus limit exceeded; narrow filters") from exc
+    except CVCapacityReached as exc:
+        raise HTTPException(503, "CV matching busy; retry later") from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(503, "CV or jobs storage unavailable") from exc
+
+
+@router.post("/{cv_id}/insights", response_model=CVInsights)
+async def cv_insights(
+    cv_id: uuid.UUID,
+    body: SearchFilters,
+    request: Request,
+    token: Annotated[str, Depends(access_token)],
+) -> CVInsights:
+    """Summarise the CV and suggest role families backed by well-matching listings."""
+    try:
+        return await service(request).insights(cv_id, token, body)
     except CVNotFound as exc:
         raise HTTPException(404, "CV not found or expired") from exc
     except CorpusTooLarge as exc:

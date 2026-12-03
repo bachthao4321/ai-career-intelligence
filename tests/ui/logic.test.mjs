@@ -148,3 +148,12 @@ test('level text shows only stated seniority and experience', () => {
   assert.equal(levelText({ seniority: 'unknown', experience_years_min: null }), '');
   assert.equal(levelText(null), '');
 });
+
+test('CV insights helpers keep the summary to one line each', async () => {
+  const { experienceLine, compactList, percent } = await import('../../app/web/static/logic.mjs');
+  assert.equal(experienceLine(null), 'Chưa xác định số năm kinh nghiệm');
+  assert.equal(experienceLine({ years: 3, level: 'mid' }), '~3 năm kinh nghiệm · Middle');
+  assert.equal(experienceLine({ years: 0, level: 'intern' }), 'Dưới 1 năm kinh nghiệm · Thực tập / Fresher');
+  assert.deepEqual(compactList(['a', 'b', 'c'], 2), { shown: 'a · b', more: 1, all: 'a, b, c' });
+  assert.equal(percent(0.746), '75%');
+});

@@ -13,7 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.core.config import Settings
 from app.db.models import CVDocument
-from app.schemas.cv import CVProfile, CVUploaded, CVView, MatchReport, MatchRequest
+from app.schemas.cv import CVInsights, CVProfile, CVUploaded, CVView, MatchReport, MatchRequest
+from app.schemas.search import SearchFilters
+from app.services.cv.insights import build_insights, in_family
 from app.services.cv.matching import match_jobs
 from app.services.cv.parser import parse_pdf
 from app.services.search.documents import load_documents
@@ -106,19 +108,30 @@ class CVService:
             if deleted is None:
                 raise CVNotFound()
 
-    async def match(self, cv_id: uuid.UUID, token: str, request: MatchRequest) -> MatchReport:
+    @asynccontextmanager
+    async def match_slot(self) -> AsyncIterator[None]:
         try:
             await asyncio.wait_for(self.match_slots.acquire(), timeout=0.1)
         except TimeoutError as exc:
             raise CVCapacityReached("cv_matching_busy") from exc
         try:
-            async with self.access(cv_id, token) as cv:
-                docs = await load_documents(self.engine, self.settings, request.filters)
-                return await asyncio.to_thread(
-                    match_jobs, cv.id, cv.expires_at, cv.profile, request, docs
-                )
+            yield
         finally:
             self.match_slots.release()
+
+    async def match(self, cv_id: uuid.UUID, token: str, request: MatchRequest) -> MatchReport:
+        async with self.match_slot(), self.access(cv_id, token) as cv:
+            docs = await load_documents(self.engine, self.settings, request.filters)
+            if request.role:
+                docs = in_family(docs, request.role)
+            return await asyncio.to_thread(
+                match_jobs, cv.id, cv.expires_at, cv.profile, request, docs
+            )
+
+    async def insights(self, cv_id: uuid.UUID, token: str, filters: SearchFilters) -> CVInsights:
+        async with self.match_slot(), self.access(cv_id, token) as cv:
+            docs = await load_documents(self.engine, self.settings, filters)
+            return await asyncio.to_thread(build_insights, cv.profile, docs)
 
     async def cleanup(self) -> int:
         async with self.sessions.begin() as session:
