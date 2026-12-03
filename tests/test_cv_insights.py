@@ -127,6 +127,14 @@ def test_role_named_in_the_cv_comes_first() -> None:
     ]
 
 
+def test_weak_families_are_hidden_unless_the_cv_names_them() -> None:
+    weak = ("python", "docker", "java", "spring", "kafka", "react", "angular", "aws", "azure")
+    docs = [job(i, "DevOps Engineer", *weak) for i in range(1, 4)]
+    skills = "Python, Docker, PyTorch, pandas, NumPy, TensorFlow"
+    assert suggest_roles(cv(skills), docs) == []
+    assert [r.key for r in suggest_roles(cv(f"DevOps Engineer. {skills}"), docs)] == ["devops"]
+
+
 def test_insights_without_skills_suggest_nothing() -> None:
     insights = build_insights(cv("Hello"), [job(1, "Backend Developer", "python")])
     assert insights.roles == [] and insights.summary.skill_groups == []

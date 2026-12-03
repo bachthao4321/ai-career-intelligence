@@ -161,11 +161,8 @@ export const ROLE_QUERIES = {
   qa: 'QA Engineer', embedded: 'Embedded Software Engineer', security: 'Security Engineer', software: 'Software Engineer',
 };
 export function experienceLine(experience) {
-  if (!experience) return 'Chưa xác định số năm kinh nghiệm';
+  if (!experience) return 'Chưa xác định';
   const years = experience.years < 1 ? 'Dưới 1 năm' : `~${experience.years} năm`;
-  return `${years} kinh nghiệm · ${CV_LEVELS[experience.level] || experience.level}`;
-}
-export function compactList(names, max = 4) {
-  return { shown: names.slice(0, max).join(' · '), more: Math.max(0, names.length - max), all: names.join(', ') };
+  return `${years} · ${CV_LEVELS[experience.level] || experience.level}`;
 }
 export function percent(value) { return `${Math.round((value || 0) * 100)}%`; }

@@ -1,5 +1,5 @@
-import { $, api, el, icon, jobCard, notice, emptyState, skeletons, busy, warningText } from './ui.js?v=20261202-3';
-import { number, onlySemantic } from './logic.mjs?v=20261202-3';
+import { $, api, el, icon, jobCard, notice, emptyState, skeletons, busy, warningText, placePicker } from './ui.js?v=20261203-5';
+import { number, onlySemantic } from './logic.mjs?v=20261203-5';
 
 export function initJobs(context) {
   let page = 0, data = null, mode = 'browse', controller = null;
@@ -115,6 +115,7 @@ export function initJobs(context) {
   });
   $('search-query').addEventListener('input', () => $('search-query').setCustomValidity(''));
   $('reset-filters').addEventListener('click', reset);
+  placePicker($('filter-location'), () => load());
   for (const id of ['filter-country', 'filter-source', 'filter-workplace', 'filter-seniority', 'filter-experience', 'filter-skill', 'filter-active']) $(id).addEventListener('change', () => load());
   document.querySelectorAll('[data-query]').forEach(button => button.addEventListener('click', async () => { $('search-query').value = button.dataset.query; if (await load()) focusResults(); }));
   async function changePage(direction) {

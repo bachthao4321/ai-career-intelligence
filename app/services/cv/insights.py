@@ -85,6 +85,7 @@ ROLE_FAMILIES: tuple[tuple[str, str, re.Pattern[str]], ...] = tuple(
 )  # fmt: skip
 
 GOOD_FIT = 0.5  # weighted coverage at which a listing counts as a good fit
+MIN_FIT = 0.4  # weaker families are not worth calling suitable
 MIN_SHARED = 2  # a single shared skill (often Git) says nothing about the role
 MIN_LISTINGS = 3  # families with fewer matching listings are noise
 TOP_MATCHES = 10  # a family is scored by its best listings, not its size
@@ -255,6 +256,7 @@ def suggest_roles(
     scored.sort(key=lambda item: (-item[0], item[1]))
     specific = [item for item in scored if item[1] != "software"]
     chosen = specific[:limit] if len(specific) >= 2 else scored[:limit]
+    chosen = [item for item in chosen if item[0] >= MIN_FIT]
     # The role the CV names outranks any skill-overlap guess.
     stated = stated_family(profile)
     if own := [item for item in scored if item[1] == stated]:

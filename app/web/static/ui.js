@@ -1,4 +1,4 @@
-import { initials, safeUrl, sourceName, workplaceName, date, number, matchKind, deadlineState, localDate } from './logic.mjs?v=20261202-3';
+import { initials, safeUrl, sourceName, workplaceName, date, number, matchKind, deadlineState, localDate } from './logic.mjs?v=20261203-5';
 
 const paths = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
@@ -221,3 +221,13 @@ export function warningText(codes = []) { return [...new Set(codes.map(code => w
 export function openDialog(id) { const dialog = $(id); if (!dialog.open) dialog.showModal(); }
 let toastTimer;
 export function toast(message) { clearTimeout(toastTimer); $('toast').textContent = message; $('toast').hidden = false; toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4200); }
+
+// Location fields: one click opens the suggested places; picking one applies it, typing still works.
+export function placePicker(input, onPick) {
+  input.addEventListener('click', () => { try { input.showPicker(); } catch { /* older browsers open the list themselves */ } });
+  input.addEventListener('input', event => {
+    // Keystrokes report insertText/delete…; a chosen option reports a replacement or no type.
+    const typed = /^(insertText|insertComposition|insertFromPaste|delete)/.test(event.inputType || '');
+    if (!typed && [...input.list.options].some(option => option.value === input.value)) onPick();
+  });
+}
