@@ -1,10 +1,10 @@
 import time
 import uuid
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -469,13 +469,44 @@ async def prune_missing(engine: AsyncEngine, source: str, records: list[JobRecor
         ]
         if not gone:
             return report
-        saved = set(await session.scalars(select(SavedJob.job_id).where(SavedJob.job_id.in_(gone))))
-        if saved:
-            await session.execute(
-                update(Job).where(Job.id.in_(saved)).values(removed_at=datetime.now(UTC))
+        return await retire(session, gone)
+
+
+async def retire(session: AsyncSession, job_ids: list[uuid.UUID]) -> PruneReport:
+    """Delete unsaved jobs; mark saved ones removed so users keep their history."""
+    saved = set(await session.scalars(select(SavedJob.job_id).where(SavedJob.job_id.in_(job_ids))))
+    if saved:
+        await session.execute(
+            update(Job).where(Job.id.in_(saved)).values(removed_at=datetime.now(UTC))
+        )
+    unsaved = [job_id for job_id in job_ids if job_id not in saved]
+    if unsaved:
+        await session.execute(delete(Job).where(Job.id.in_(unsaved)))
+    return PruneReport(deleted=len(unsaved), marked_removed=len(saved))
+
+
+async def retire_stale(engine: AsyncEngine, source: str, max_age_days: int) -> PruneReport:
+    """Retire listings from a partial feed that expired or were not seen for `max_age_days`.
+
+    Partial feeds (newest N postings) never say a posting closed, so age since the source
+    last returned it and the stated deadline are the only signals.
+    """
+    current_facts = select(JobFact.job_id).where(
+        JobFact.job_id == Job.id, JobFact.content_hash == Job.content_hash
+    )
+    async with async_sessionmaker(engine).begin() as session:
+        stale = list(
+            await session.scalars(
+                select(Job.id).where(
+                    Job.source == source,
+                    Job.removed_at.is_(None),
+                    or_(
+                        Job.fetched_at < func.now() - timedelta(days=max_age_days),
+                        current_facts.where(
+                            JobFact.application_deadline < func.current_date()
+                        ).exists(),
+                    ),
+                )
             )
-        unsaved = [job_id for job_id in gone if job_id not in saved]
-        if unsaved:
-            await session.execute(delete(Job).where(Job.id.in_(unsaved)))
-        report.deleted, report.marked_removed = len(unsaved), len(saved)
-    return report
+        )
+        return await retire(session, stale) if stale else PruneReport()

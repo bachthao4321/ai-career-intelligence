@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.core.config import Settings
 from app.db.session import create_engine
 from app.ingestion.employers import fetch_employers
-from app.ingestion.service import import_records, prune_missing
+from app.ingestion.service import import_records, prune_missing, retire_stale
 from app.ingestion.sources import fetch_jobtech, fetch_remotive, load_records, write_snapshot
 from app.integrations.embeddings import EmbeddingUnavailable, LocalMiniLM
 from app.integrations.qdrant import QdrantStore, VectorBackendUnavailable
@@ -28,17 +28,19 @@ from app.services.search.indexing import IndexAlreadyRunning, index_documents, n
 PUBLIC_SOURCES = ("jobtech", "remotive", "employers")
 # Sources whose snapshot is the complete current listing; others are partial feeds.
 COMPLETE_SNAPSHOTS = {"employers": "employer_ats"}
+# Partial feeds return only the newest postings, so old ones are retired by age instead.
+PARTIAL_FEEDS = {"jobtech": "jobtech", "remotive": "remotive"}
 MIN_INTERVAL_SECONDS = 900  # Be polite to source APIs: never poll more than every 15 minutes.
 SOURCE_ERRORS = (OSError, ValueError, KeyError, httpx.HTTPError, SQLAlchemyError)
 
 
-async def fetch_snapshot(source: str, directory: Path) -> Path:
+async def fetch_snapshot(source: str, directory: Path, settings: Settings) -> Path:
     path = directory / f"{source}.json"
     if source == "employers":
         rows, _ = await asyncio.to_thread(fetch_employers)
         await asyncio.to_thread(write_snapshot, path, rows)
     elif source == "jobtech":
-        await fetch_jobtech(path, limit=150)
+        await fetch_jobtech(path, limit=settings.jobtech_fetch_limit)
     else:
         await fetch_remotive(path, limit=150)
     return path
@@ -46,7 +48,7 @@ async def fetch_snapshot(source: str, directory: Path) -> Path:
 
 async def import_source(engine: AsyncEngine, settings: Settings, source: str) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix=f"refresh-{source}-") as directory:
-        path = await fetch_snapshot(source, Path(directory))
+        path = await fetch_snapshot(source, Path(directory), settings)
         records, errors = await asyncio.to_thread(load_records, path)
     if not records:
         return {"valid": 0, "skipped": len(errors)}
@@ -61,6 +63,9 @@ async def import_source(engine: AsyncEngine, settings: Settings, source: str) ->
     if source in COMPLETE_SNAPSHOTS:
         pruned = await prune_missing(engine, COMPLETE_SNAPSHOTS[source], records)
         result.update(deleted=pruned.deleted, marked_removed=pruned.marked_removed)
+    if source in PARTIAL_FEEDS:
+        retired = await retire_stale(engine, PARTIAL_FEEDS[source], settings.listing_max_age_days)
+        result.update(deleted=retired.deleted, marked_removed=retired.marked_removed)
     return result
 
 

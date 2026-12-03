@@ -25,7 +25,7 @@ Stack: Python 3.12, FastAPI, PostgreSQL, Qdrant, LangGraph, ONNX MiniLM (runs lo
 
 | Area | What it does |
 |---|---|
-| **Ingestion** | Pulls postings from JobTech, Remotive and the career pages of employers with Vietnam offices (Greenhouse, Lever and Ashby boards, plus two company sites). Each posting gets skills with evidence spans, classified as required, preferred or negated. Seniority, years of experience, salary and deadline are also extracted. |
+| **Ingestion** | Pulls postings from JobTech, Remotive and the career pages of employers with Vietnam offices (Greenhouse, Lever, Ashby, SmartRecruiters and Workday boards such as Bosch, Grab and NVIDIA, plus two company sites). Employer listings that disappear from their board are removed; JobTech and Remotive listings are dropped after their deadline or when unseen for 5 days. Each posting gets skills with evidence spans, classified as required, preferred or negated. Seniority, years of experience, salary and deadline are also extracted. |
 | **Hybrid search** | BM25 and multilingual embeddings are fused with weighted Reciprocal Rank Fusion (2 : 1). Search falls back to BM25 when the vector index is missing or stale. |
 | **Ask agent** (`/ask`) | A LangGraph router sends each question to search, analytics or a clarifying reply. Common questions run on templates with no model call. Model-written SQL must pass an AST allowlist and runs under a **read-only Postgres role** with a statement timeout. |
 | **CV matching** | Upload a text PDF to extract skills, rank matching jobs and list the skills each job mentions that the CV does not. It runs fully locally: the PDF is never stored and the profile expires after 1 hour. The PDF parser runs in a resource-limited worker process. |
@@ -166,7 +166,7 @@ Then load data through `/admin/import` and build the index with `/admin/index`, 
 
 ## Limitations
 
-- The local snapshot has about 900 postings. Most come from JobTech (Sweden), so it does not yet represent the Vietnamese market.
+- The local snapshot has about 870 open postings: about 540 from Sweden (JobTech) and 320 from Vietnam. It does not represent the whole Vietnamese market.
 - Search relevance labels were drafted by an AI assistant and reviewed by one person (see [Search evaluation](#search-evaluation)).
 - Skills are what a posting *mentions*. A skill missing from a CV does not mean the candidate lacks it, and match scores are heuristics, not hiring probabilities.
 - Job data stays local and is never committed. Sources whose terms do not allow redistribution are hidden outside local mode and are never sent to an external model.

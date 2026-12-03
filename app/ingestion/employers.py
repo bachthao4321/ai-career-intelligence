@@ -1,6 +1,6 @@
-"""Employer career pages with Vietnam offices: public ATS boards (Greenhouse, Lever, Ashby)
-and two company sites (CMC TS, VNG). Records are for local research; public redistribution
-has not been established. No access controls are bypassed."""
+"""Employer career pages with Vietnam offices: public ATS boards (Greenhouse, Lever, Ashby,
+SmartRecruiters, Workday) and two company sites (CMC TS, VNG). Records are for local research;
+public redistribution has not been established. No access controls are bypassed."""
 
 import html
 import json
@@ -10,6 +10,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime
 from html.parser import HTMLParser
 from typing import Any
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from app.ingestion.sources import html_to_text
@@ -32,6 +33,24 @@ BOARDS = (
     ("ashby", "airwallex", "Airwallex"),
     ("ashby", "hrs", "HRS"),
 )
+# SmartRecruiters filters by country server-side, so large employers stay cheap to fetch.
+SMARTRECRUITERS = (
+    ("BoschGroup", "Bosch"),
+    ("Grab", "Grab"),
+    ("Endava", "Endava"),
+    ("Gameloft", "Gameloft"),
+    ("Ubisoft2", "Ubisoft"),
+)
+# Workday tenants with Vietnam engineering offices: (host, tenant, site, company).
+WORKDAY = (
+    ("nab.wd3.myworkdayjobs.com", "nab", "nab_careers", "NAB Vietnam"),
+    ("dxctechnology.wd1.myworkdayjobs.com", "dxctechnology", "DXCJobs", "DXC Technology"),
+    ("marvell.wd1.myworkdayjobs.com", "marvell", "MarvellCareers", "Marvell"),
+    ("microchip.wd5.myworkdayjobs.com", "microchiphr", "External", "Microchip"),
+    ("nvidia.wd5.myworkdayjobs.com", "nvidia", "NVIDIAExternalCareerSite", "NVIDIA"),
+    ("intel.wd1.myworkdayjobs.com", "intel", "External", "Intel"),
+)
+SMARTRECRUITERS_API = "https://api.smartrecruiters.com/v1/companies/{company}/postings"
 BOARD_URLS = {
     "greenhouse": "https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true",
     "lever": "https://api.lever.co/v0/postings/{board}?mode=json",
@@ -65,10 +84,25 @@ VNG_ROLE = re.compile(
 )
 
 
-def get(url: str) -> str:
-    with urlopen(Request(url, headers=AGENT), timeout=25) as response:
-        body: bytes = response.read()
-    return body.decode("utf-8", "replace")
+def get(url: str, body: bytes | None = None) -> str:
+    headers = {**AGENT, "Content-Type": "application/json"} if body is not None else AGENT
+    with urlopen(Request(url, data=body, headers=headers), timeout=25) as response:
+        payload: bytes = response.read()
+    return payload.decode("utf-8", "replace")
+
+
+def polite_get(url: str, body: bytes | None = None, attempts: int = 3) -> str:
+    """GET/POST that waits out 429 rate limits, honouring Retry-After when it is sane."""
+    for attempt in range(attempts):
+        try:
+            return get(url, body)
+        except HTTPError as exc:
+            if exc.code != 429 or attempt == attempts - 1:
+                raise
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            wait = int(retry_after) if retry_after and retry_after.isdigit() else 10 * (attempt + 1)
+            time.sleep(min(wait, 60))
+    raise AssertionError("unreachable")
 
 
 def normalize_posting(provider: str, row: Record) -> tuple[str, str, str, str | None]:
@@ -140,6 +174,156 @@ def ats_boards(fetched: str, counts: dict[str, int | str]) -> list[Record]:
         except (OSError, ValueError, KeyError) as exc:
             counts[company] = type(exc).__name__
         time.sleep(1)
+    return records
+
+
+def smartrecruiters_posting(company: str, row: Record) -> tuple[str, str]:
+    """Return the location and plain description of one SmartRecruiters posting detail."""
+    location = row.get("location") or {}
+    place = ", ".join(
+        part for part in (location.get("city"), location.get("region"), "Vietnam") if part
+    )
+    sections = (row.get("jobAd") or {}).get("sections") or {}
+    text = "\n\n".join(
+        (section.get("title") or "") + "\n" + html_to_text(section.get("text") or "")
+        for key in ("jobDescription", "qualifications", "additionalInformation")
+        if (section := sections.get(key)) and section.get("text")
+    )
+    return place, text
+
+
+def smartrecruiters_jobs(fetched: str, counts: dict[str, int | str]) -> list[Record]:
+    records: list[Record] = []
+    for slug, company in SMARTRECRUITERS:
+        try:
+            listing: list[Record] = []
+            offset = 0
+            while offset < 1000:
+                page = json.loads(
+                    get(
+                        SMARTRECRUITERS_API.format(company=slug)
+                        + f"?country=vn&limit=100&offset={offset}"
+                    )
+                )
+                listing += page.get("content", [])
+                offset += 100
+                if offset >= int(page.get("totalFound", 0)):
+                    break
+            added = 0
+            for summary in listing:
+                title = summary.get("name") or ""
+                if not IT_ROLE.search(title) or NOT_IT.search(title):
+                    continue
+                detail = json.loads(get(summary["ref"]))
+                location, content = smartrecruiters_posting(company, detail)
+                if not content.strip() or not detail.get("postingUrl"):
+                    continue
+                records.append(
+                    {
+                        "source": "employer_ats",
+                        "source_job_id": f"smartrecruiters:{slug}:{summary['id']}",
+                        "source_url": detail["postingUrl"],
+                        "source_terms_url": f"https://jobs.smartrecruiters.com/{slug}",
+                        "title": title,
+                        "company": company,
+                        "location": location[:500],
+                        "description": content,
+                        "published_at": summary.get("releasedDate"),
+                        "fetched_at": fetched,
+                        "raw_payload": {
+                            "provider": "smartrecruiters",
+                            "board": slug,
+                            "verified_country": "VN",
+                            "source_record": {
+                                key: detail.get(key)
+                                for key in (
+                                    "id",
+                                    "name",
+                                    "location",
+                                    "experienceLevel",
+                                    "typeOfEmployment",
+                                    "function",
+                                    "releasedDate",
+                                )
+                            },
+                        },
+                    }
+                )
+                added += 1
+                time.sleep(0.2)
+            counts[company] = added
+        except (OSError, ValueError, KeyError) as exc:
+            counts[company] = type(exc).__name__
+        time.sleep(1)
+    return records
+
+
+def workday_jobs(fetched: str, counts: dict[str, int | str]) -> list[Record]:
+    """Search each tenant for Vietnam, then keep IT postings whose country is Vietnam."""
+    records: list[Record] = []
+    for host, tenant, site, company in WORKDAY:
+        api = f"https://{host}/wday/cxs/{tenant}/{site}"
+        try:
+            listing: list[Record] = []
+            offset, total = 0, 1
+            while offset < min(total, 400):
+                body = {"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": "Vietnam"}
+                page = json.loads(polite_get(api + "/jobs", json.dumps(body).encode()))
+                # Workday reports the total only on the first page.
+                total = int(page.get("total") or total) if offset == 0 else total
+                listing += page.get("jobPostings", [])
+                offset += 20
+                time.sleep(1)
+            added = failed = 0
+            for summary in listing:
+                title = summary.get("title") or ""
+                path = summary.get("externalPath") or ""
+                if not path or not IT_ROLE.search(title) or NOT_IT.search(title):
+                    continue
+                time.sleep(1.5)  # Workday rate-limits detail pages aggressively.
+                try:
+                    info = json.loads(polite_get(api + path)).get("jobPostingInfo") or {}
+                except (OSError, ValueError):
+                    failed += 1  # One unreadable posting must not drop the employer.
+                    continue
+                country = (info.get("country") or {}).get("descriptor") or ""
+                location = info.get("location") or ""
+                if country != "Vietnam" and not VIETNAM.search(location):
+                    continue
+                content = html_to_text(info.get("jobDescription") or "")
+                if not content.strip() or not info.get("externalUrl"):
+                    continue
+                records.append(
+                    {
+                        "source": "employer_ats",
+                        "source_job_id": f"workday:{tenant}:{info.get('jobReqId') or info['id']}",
+                        "source_url": info["externalUrl"],
+                        "source_terms_url": f"https://{host}/{site}",
+                        "title": title,
+                        "company": company,
+                        "location": location[:500],
+                        "description": content,
+                        # Workday gives a bare date; the schema requires a timezone.
+                        "published_at": f"{info['startDate']}T00:00:00Z"
+                        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", info.get("startDate") or "")
+                        else None,
+                        "fetched_at": fetched,
+                        "raw_payload": {
+                            "provider": "workday",
+                            "board": tenant,
+                            "verified_country": "VN",
+                            "source_record": {
+                                key: info.get(key)
+                                for key in ("id", "jobReqId", "location", "startDate", "timeType")
+                            },
+                        },
+                    }
+                )
+                added += 1
+            counts[company] = added if not failed else f"{added} ({failed} failed)"
+        except (OSError, ValueError, KeyError) as exc:
+            counts[company] = type(exc).__name__
+        time.sleep(2)
     return records
 
 
@@ -308,6 +492,8 @@ def fetch_employers() -> tuple[list[Record], dict[str, int | str]]:
     fetched = datetime.now(UTC).isoformat()
     counts: dict[str, int | str] = {}
     records = ats_boards(fetched, counts)
+    records += smartrecruiters_jobs(fetched, counts)
+    records += workday_jobs(fetched, counts)
     sites: dict[str, Callable[[str], list[Record]]] = {"CMC TS": cmc_jobs, "VNG": vng_jobs}
     for name, fetch in sites.items():
         try:

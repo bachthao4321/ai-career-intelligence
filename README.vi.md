@@ -156,7 +156,7 @@ uv run --frozen python -m app.cli search evaluate eval/retrieval/qrels.json --pe
 
 ## Lưu ý quan trọng
 
-- **Dữ liệu chỉ nằm trên máy local**, không có trong Git. Snapshot local có khoảng 900 tin, chủ yếu từ JobTech, nên chưa đại diện cho thị trường Việt Nam.
+- **Dữ liệu chỉ nằm trên máy local**, không có trong Git. Snapshot local có khoảng 870 tin còn mở: khoảng 540 tin Thụy Điển (JobTech) và 320 tin Việt Nam. Dữ liệu này chưa đại diện cho toàn bộ thị trường Việt Nam.
 - **Nguồn chỉ dùng cho nghiên cứu cá nhân** (điều khoản không cho phép phân phối lại) bị ẩn khi chạy ngoài môi trường local và không bao giờ gửi tới model bên ngoài.
 - **Chất lượng search** được đo trên 30 câu truy vấn. Nhãn do AI chấm và một người duyệt lại (xem mục Đánh giá chất lượng tìm kiếm).
 - **Kỹ năng** là những gì được nhắc trong tin. Kỹ năng không xuất hiện trong CV không có nghĩa là ứng viên không biết. Điểm match chỉ là heuristic, không phải xác suất được tuyển.
