@@ -11,10 +11,11 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import create_app
 from app.schemas.cv import MAX_PDF_BYTES, CVError, CVPage, MatchRequest
-from app.schemas.search import SourceSkillEvidence
+from app.schemas.search import SearchDocument, SourceSkillEvidence
 from app.services.cv.extraction import extract_skills
 from app.services.cv.matching import match_jobs
 from app.services.cv.parser import parse_pdf
+from app.services.search.documents import snippet
 from tests.cv_helpers import SYNTHETIC_CV, pdf_bytes
 from tests.retrieval_helpers import document
 
@@ -147,10 +148,64 @@ def test_matching_hand_scores_gap_evidence_and_content_dedup() -> None:
     result = report.items[0]
     assert result.job_id == one.job_id and result.duplicate_listings == 2
     assert result.skill_coverage == 0.5
-    assert result.score == pytest.approx(0.7 * 0.5 + 0.3)
+    # Fit: harmonic mean of coverage 0.5 and the CV's one skill fully used.
+    assert result.fit == pytest.approx(2 / 3, abs=1e-4)
+    assert result.score == pytest.approx(2 / 3, abs=1e-5)
+    typed = match_jobs(
+        uuid.uuid4(), datetime.now(UTC), profile, MatchRequest(target_role="Python"), [one, other]
+    ).items[0]
+    # A typed role mixes in BM25 relevance to it.
+    assert typed.score == pytest.approx(0.7 * 2 / 3 + 0.3, abs=1e-5)
     assert [s.slug for s in result.matched_skills] == ["python"]
     assert [s.slug for s in result.skills_not_seen_in_cv] == ["docker"]
     assert result.skills_not_seen_in_cv[0].job_evidence.text == "Docker"
+
+
+def skill_doc(identity: int, slugs: list[str]) -> SearchDocument:
+    text = " ".join(slugs)
+    evidence = tuple(
+        SourceSkillEvidence(
+            slug=slug,
+            source_field="description",
+            start=text.index(slug),
+            end=text.index(slug) + len(slug),
+            text=slug,
+        )
+        for slug in sorted(slugs)
+    )
+    return replace(
+        document(text, identity=identity), skills=tuple(sorted(slugs)), skill_evidence=evidence
+    )
+
+
+def test_broad_matches_outrank_listings_naming_one_skill_and_pages() -> None:
+    profile = extract_skills(
+        [CVPage(number=1, text="Python Docker AWS Kubernetes Linux Git SQL Redis")], []
+    )
+    broad = skill_doc(
+        1, ["python", "docker", "aws", "kubernetes", "linux", "git", "sql", "kafka", "spark"]
+    )
+    narrow = skill_doc(2, ["python"])
+    middle = skill_doc(3, ["python", "docker", "java"])
+    docs = [narrow, middle, broad]
+    report = match_jobs(uuid.uuid4(), datetime.now(UTC), profile, MatchRequest(), docs)
+    # 7 of 9 skills beats a listing that only names Python, although that one is "fully covered".
+    assert [item.job_id for item in report.items] == [broad.job_id, middle.job_id, narrow.job_id]
+    assert report.items[0].fit > report.items[2].fit
+    assert report.total_matches == 3 and report.offset == 0
+    page = match_jobs(
+        uuid.uuid4(), datetime.now(UTC), profile, MatchRequest(top_k=1, offset=1), docs
+    )
+    assert [item.job_id for item in page.items] == [middle.job_id] and page.total_matches == 3
+
+
+def test_job_evidence_context_is_the_cut_line_around_the_mention() -> None:
+    text = "Intro line\nWe build services in " + "very " * 40 + "Python and Go every day.\nNext"
+    start = text.index("Python")
+    context = snippet(text, start, start + 6, width=30)
+    assert "Python and Go every day." in context and context.startswith("…")
+    assert "Intro" not in context and "Next" not in context
+    assert snippet("Python", 0, 6) == "Python"
 
 
 def test_requirement_levels_weight_coverage_order_gaps_and_drop_negated() -> None:

@@ -1027,7 +1027,7 @@ dialog::backdrop { background: rgb(15 23 42 / 55%); backdrop-filter: none; }
 .cv-source > summary::-webkit-details-marker { display: none; }
 .cv-source > summary svg { width: 14px; height: 14px; }
 .cv-evidence { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; align-items: start; margin: 14px 0; }
-.cv-search { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 10px; padding: 12px; }
+.cv-search { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, .8fr) auto; gap: 10px; padding: 12px; }
 .cv-field { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; }
 .cv-field:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 2px #1d4ed826; }
 .cv-field svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
@@ -1160,3 +1160,30 @@ body { line-height: 1.5; }
 .type-fonts [data-value="source-sans"] { font-family: 'Source Sans 3', sans-serif; }
 .type-fonts [data-value="open-sans"] { font-family: 'Open Sans', sans-serif; }
 @media (max-width: 480px) { .type-panel { position: fixed; left: 16px; right: 16px; top: auto; width: auto; } }
+
+/* CV matching: fit badge by strength, quoted sentences, country filter and paging. */
+.cv-score.high { background: var(--color-success-surface); color: var(--color-success-text); }
+.cv-score.mid { background: #eff4ff; color: var(--color-primary); }
+.cv-score.low { background: #f1f5f9; color: #475569; }
+.cv-skill-label { width: auto; min-width: 74px; white-space: nowrap; }
+.cv-compare .tag.amber { font-weight: 600; }
+.cv-field select { flex: 1; min-width: 0; min-height: 42px; border: 0; outline: 0; background: transparent; font: inherit; font-size: .9375rem; color: var(--ink); }
+.role-stated { margin-left: 8px; padding: 1px 7px; border-radius: 99px; background: var(--color-muted); color: var(--color-primary); font-size: .6875rem; font-weight: 600; vertical-align: 1px; }
+.cv-source > summary > span:first-child { flex: 0 1 auto; }
+.cv-quote-group { margin: 0 0 12px; }
+.cv-quote-group h4, .cv-quote-heading { margin: 0 0 4px; font-size: .8125rem; color: var(--ink); }
+.cv-quote-heading { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cv-quote { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; margin: 0 0 4px; padding: 6px 10px; border-radius: 6px; background: var(--color-background); font-size: .8125rem; line-height: 1.55; color: var(--text-secondary); overflow-wrap: anywhere; }
+.cv-quote-label { font-size: .6875rem; font-weight: 700; color: var(--muted); text-transform: uppercase; padding-top: 2px; }
+.cv-quote mark { background: #fde68a; color: var(--ink); border-radius: 2px; padding: 0 1px; }
+.cv-match-foot .comparison-detail[open] { padding-bottom: 8px; }
+.cv-more { justify-self: center; min-width: 240px; }
+.cv-match-end:empty { display: none; }
+@media (min-width: 1101px) { .insights-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .cv-search { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .cv-search .cv-field:first-child { grid-column: 1 / -1; } }
+@media (max-width: 640px) {
+  .cv-search { grid-template-columns: 1fr; }
+  .cv-match .job-meta > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cv-match .job-meta > span > :is(svg, img) { display: inline-block; margin-right: 4px; vertical-align: -2px; }
+  .cv-skill-label { width: 100%; }
+}

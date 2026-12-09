@@ -75,6 +75,7 @@ async def load_documents(
                         text=row.evidence,
                         requirement=as_requirement(row.requirement),
                         requirement_cue=row.requirement_cue,
+                        context=snippet(value, row.start_offset, row.end_offset),
                     )
                 )
         documents = []
@@ -110,6 +111,21 @@ async def load_documents(
                 )
             )
         return documents
+
+
+def snippet(value: str, start: int, end: int, width: int = 90) -> str:
+    """The line around a mention, cut at word boundaries to about `width` characters a side."""
+    line_start = value.rfind("\n", 0, start) + 1
+    line_end = value.find("\n", end)
+    line_end = len(value) if line_end == -1 else line_end
+    left = max(line_start, start - width)
+    right = min(line_end, end + width)
+    if left > line_start:
+        left = value.find(" ", left, start) + 1 or left
+    if right < line_end:
+        right = value.rfind(" ", end, right) if value.rfind(" ", end, right) > end else right
+    text = " ".join(value[left:right].split())
+    return f"{'…' if left > line_start else ''}{text}{'…' if right < line_end else ''}"
 
 
 def deduplicate(documents: list[SearchDocument]) -> tuple[list[SearchDocument], dict[str, int]]:
