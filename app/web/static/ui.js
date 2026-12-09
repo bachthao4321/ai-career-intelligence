@@ -1,4 +1,4 @@
-import { initials, safeUrl, sourceName, workplaceName, date, number, matchKind, deadlineState, localDate } from './logic.mjs?v=20261209-1';
+import { initials, safeUrl, sourceName, workplaceName, date, number, matchKind, deadlineState, localDate } from './logic.mjs?v=20261209-2';
 
 const paths = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
@@ -154,7 +154,7 @@ export function jobCard(job, context) {
   const footer = [kind === 'keyword' ? 'Khớp từ khóa' : kind === 'semantic' ? 'Gần về ý nghĩa' : null, job.duplicate_listings > 1 ? `${number(job.duplicate_listings)} tin cùng nội dung` : null, job.fetched_at ? `Cập nhật ${date(job.fetched_at)}` : null].filter(Boolean).join(' · ');
   const excerpt = job.excerpt ? el('p', { class: 'job-excerpt', text: 'Đang tải mô tả gốc…' }) : null;
   return el('article', { class: 'job-card' }, jobHeading(job, context.openJob, excerpt), excerpt,
-    job.skills?.length ? el('div', { class: 'job-tags' }, job.skills.slice(0, 5).map(slug => tag(skillName(slug, context.overview()))), job.skills.length > 5 ? el('button', { class: 'tag overflow-tags', type: 'button', 'aria-label': `Xem thêm ${job.skills.length - 5} kỹ năng: ${job.title}`, onclick: () => context.openJob(job.job_id || job.id), text: `+${job.skills.length - 5}` }) : null) : null,
+    job.skills?.length ? el('div', { class: 'job-tags' }, job.skills.slice(0, 5).map(slug => el('span', { class: 'tag', 'data-skill': slug, text: skillName(slug, context.overview()) })), job.skills.length > 5 ? el('button', { class: 'tag overflow-tags', type: 'button', 'aria-label': `Xem thêm ${job.skills.length - 5} kỹ năng: ${job.title}`, onclick: () => context.openJob(job.job_id || job.id), text: `+${job.skills.length - 5}` }) : null) : null,
     el('div', { class: 'job-card-footer' }, el('span', { class: `job-footnote${kind === 'semantic' ? ' semantic' : ''}`, text: footer }), el('div', { class: 'job-card-actions' }, context.saveButton ? context.saveButton(job) : null, link(job.source_url, 'Tin gốc'), el('button', { class: 'text-button', type: 'button', 'aria-label': `Xem chi tiết: ${job.title}`, onclick: () => context.openJob(job.job_id || job.id) }, 'Xem chi tiết', icon('arrow-right')))));
 }
 export function emptyState(title, message, symbol = 'search', action = null, level = 'h3') { return el('div', { class: 'quiet-state' }, icon(symbol), el(level, { text: title }), el('p', { text: message }), action); }

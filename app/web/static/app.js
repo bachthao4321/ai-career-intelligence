@@ -1,9 +1,9 @@
-import { $, api, el, icon, removedNote, hydrateIcons, tag, skillName, avatar, meta, link, sourceBadge, jobPresentation, clearJobPresentationCache, loading, emptyState, openDialog, toast } from './ui.js?v=20261209-1';
-import { number, sourceName, workplaceName, date, duration, descriptionSegments, descriptionText, skillLabel, requirementTone, translationEstimateMs, levelText, translationProgress } from './logic.mjs?v=20261209-1';
-import { initJobs } from './jobs.js?v=20261209-1';
-import { initAnalytics } from './analytics.js?v=20261209-1';
-import { initCV } from './cv.js?v=20261209-1';
-import { initAccount } from './account.js?v=20261209-1';
+import { $, api, el, icon, removedNote, hydrateIcons, tag, skillName, avatar, meta, link, sourceBadge, jobPresentation, clearJobPresentationCache, loading, emptyState, openDialog, toast } from './ui.js?v=20261209-2';
+import { number, sourceName, workplaceName, date, duration, descriptionSegments, descriptionText, skillLabel, requirementTone, translationEstimateMs, levelText, translationProgress } from './logic.mjs?v=20261209-2';
+import { initJobs } from './jobs.js?v=20261209-2';
+import { initAnalytics } from './analytics.js?v=20261209-2';
+import { initCV } from './cv.js?v=20261209-2';
+import { initAccount } from './account.js?v=20261209-2';
 
 hydrateIcons();
 // Scroll offsets follow the actual sticky navigation height, including text scaling.
@@ -58,6 +58,8 @@ function fillOptions(id, items) {
 }
 function renderOverview(data) {
   overview = data;
+  // Cards painted before the overview arrived show raw slugs; give them their display names.
+  document.querySelectorAll('.tag[data-skill]').forEach(item => { item.textContent = skillName(item.dataset.skill, data); });
   fillOptions('filter-source', data.sources.map(item => ({ value: item.source, label: `${sourceName(item.source)} · ${number(item.count)}` })));
   fillOptions('filter-skill', data.skills.map(item => ({ value: item.slug, label: item.name })));
   $('about-sources').replaceChildren(...data.sources.map(item => el('div', { class: 'about-source' }, el('span', { text: sourceName(item.source) }), el('strong', { text: `${number(item.count)} tin` }))));
