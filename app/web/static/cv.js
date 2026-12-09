@@ -1,5 +1,5 @@
-import { $, api, el, icon, tag, jobHeading, link, skillName, emptyState, loading, notice, busy, warningText, openDialog, toast, placePicker } from './ui.js?v=20261203-5';
-import { savedCredential, time, date, number, skillLabel, experienceLine, percent, ROLE_QUERIES } from './logic.mjs?v=20261203-5';
+import { $, api, el, icon, tag, jobHeading, link, skillName, emptyState, loading, notice, busy, warningText, openDialog, toast, placePicker } from './ui.js?v=20261209-1';
+import { savedCredential, time, date, number, skillLabel, experienceLine, percent, ROLE_QUERIES } from './logic.mjs?v=20261209-1';
 
 const SESSION_KEY = 'careerlens.cv.v1';
 export function initCV(context) {

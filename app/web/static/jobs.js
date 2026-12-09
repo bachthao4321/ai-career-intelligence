@@ -1,5 +1,5 @@
-import { $, api, el, icon, jobCard, notice, emptyState, skeletons, busy, warningText, placePicker } from './ui.js?v=20261203-5';
-import { number, onlySemantic } from './logic.mjs?v=20261203-5';
+import { $, api, el, icon, jobCard, notice, emptyState, skeletons, busy, warningText, placePicker } from './ui.js?v=20261209-1';
+import { number, onlySemantic } from './logic.mjs?v=20261209-1';
 
 export function initJobs(context) {
   let page = 0, data = null, mode = 'browse', controller = null;
@@ -80,7 +80,7 @@ export function initJobs(context) {
         return [id, label, field.value ? (field.tagName === 'SELECT' ? field.selectedOptions[0].textContent : field.value.trim()) : ''];
       });
       let nextData;
-      if (query) nextData = await api('/search', { method: 'POST', signal: current.signal, json: { query, filters: selectedFilters, mode: $('search-mode').value, top_k: 20 } });
+      if (query) nextData = await api('/search', { method: 'POST', signal: current.signal, json: { query, filters: selectedFilters, mode: 'hybrid', top_k: 20 } });
       else {
         const params = new URLSearchParams({ limit: String(size), offset: String(page * size) });
         for (const [key, value] of Object.entries(selectedFilters)) for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);

@@ -1,9 +1,9 @@
-import { $, api, el, icon, removedNote, hydrateIcons, tag, skillName, avatar, meta, link, sourceBadge, jobPresentation, clearJobPresentationCache, loading, emptyState, openDialog, toast } from './ui.js?v=20261203-5';
-import { number, sourceName, workplaceName, date, duration, descriptionSegments, descriptionText, skillLabel, requirementTone, translationEstimateMs, levelText, translationProgress } from './logic.mjs?v=20261203-5';
-import { initJobs } from './jobs.js?v=20261203-5';
-import { initAnalytics } from './analytics.js?v=20261203-5';
-import { initCV } from './cv.js?v=20261203-5';
-import { initAccount } from './account.js?v=20261203-5';
+import { $, api, el, icon, removedNote, hydrateIcons, tag, skillName, avatar, meta, link, sourceBadge, jobPresentation, clearJobPresentationCache, loading, emptyState, openDialog, toast } from './ui.js?v=20261209-1';
+import { number, sourceName, workplaceName, date, duration, descriptionSegments, descriptionText, skillLabel, requirementTone, translationEstimateMs, levelText, translationProgress } from './logic.mjs?v=20261209-1';
+import { initJobs } from './jobs.js?v=20261209-1';
+import { initAnalytics } from './analytics.js?v=20261209-1';
+import { initCV } from './cv.js?v=20261209-1';
+import { initAccount } from './account.js?v=20261209-1';
 
 hydrateIcons();
 // Scroll offsets follow the actual sticky navigation height, including text scaling.
@@ -27,6 +27,25 @@ function navigate() {
   if (view === 'saved') account.renderSaved();
 }
 window.addEventListener('hashchange', navigate); navigate();
+
+// Text style menu: typography.js applies the saved choice before the first paint.
+const typeMenu = $('type-menu');
+const typeDefaults = { font: 'inter', textSize: 'medium' };
+const typeKeys = { font: 'careerlens-font', textSize: 'careerlens-text-size' };
+function showTypeChoice() {
+  typeMenu.querySelectorAll('[data-setting]').forEach(button => { const { setting, value } = button.dataset; button.setAttribute('aria-pressed', String((document.documentElement.dataset[setting] || typeDefaults[setting]) === value)); });
+}
+typeMenu.addEventListener('click', event => {
+  const button = event.target.closest('[data-setting]');
+  if (!button) return;
+  const { setting, value } = button.dataset;
+  document.documentElement.dataset[setting] = value;
+  try { localStorage.setItem(typeKeys[setting], value); } catch { /* The choice still applies to this visit. */ }
+  showTypeChoice();
+});
+typeMenu.addEventListener('keydown', event => { if (event.key === 'Escape' && typeMenu.open) { event.preventDefault(); typeMenu.open = false; typeMenu.querySelector('summary').focus(); } });
+document.addEventListener('click', event => { if (!typeMenu.contains(event.target)) typeMenu.open = false; });
+showTypeChoice();
 document.querySelector('.skip-link').addEventListener('click', event => { event.preventDefault(); $('main').focus(); $('main').scrollIntoView({ block: 'start' }); });
 document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => $(button.dataset.close).close()));
 document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close(); } }));
@@ -46,7 +65,7 @@ function renderOverview(data) {
   $('about-updated').textContent = data.latest_fetch ? `Dữ liệu được cập nhật gần nhất: ${date(data.latest_fetch)}. Ngày đăng của từng tin có thể khác.` : 'Chưa có tin tuyển dụng để hiển thị.';
   $('cv-upload-help').textContent = `PDF chọn được văn bản · tối đa ${(data.cv_max_bytes / 1024 / 1024).toFixed(0)} MiB · ${data.cv_max_pages} trang`;
   $('cv-privacy-note').textContent = `Xử lý trên máy chủ đang chạy, không gửi tới model bên ngoài. Hồ sơ lưu tạm ${duration(data.cv_ttl_seconds)} và có thể xóa bất cứ lúc nào.`;
-  $('planner-note').textContent = data.model_planner_enabled ? 'Bạn có thể hỏi bằng ngôn ngữ tự nhiên. Câu trả lời dựa trên dữ liệu đã thu thập. Bạn có thể mở phần “Xem cách tính” để kiểm tra.' : 'Hiện hỗ trợ các câu hỏi thống kê mẫu; câu hỏi ngoài phạm vi sẽ yêu cầu làm rõ.';
+  $('planner-note').textContent = data.model_planner_enabled ? 'Bạn có thể hỏi bằng ngôn ngữ tự nhiên. Câu trả lời dựa trên dữ liệu đã thu thập.' : 'Hiện hỗ trợ các câu hỏi thống kê mẫu; câu hỏi ngoài phạm vi sẽ yêu cầu làm rõ.';
 }
 async function checkConnection() {
   let ready = false;
