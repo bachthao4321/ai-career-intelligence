@@ -1,5 +1,5 @@
-import { $, api, el, icon, jobCard, notice, emptyState, skeletons, busy, warningText, placePicker } from './ui.js?v=20261209-2';
-import { number, onlySemantic } from './logic.mjs?v=20261209-2';
+import { $, api, el, icon, jobCard, notice, emptyState, skeletons, busy, warningText, placePicker } from './ui.js?v=20261209-5';
+import { number, onlySemantic } from './logic.mjs?v=20261209-5';
 
 export function initJobs(context) {
   let page = 0, data = null, mode = 'browse', controller = null;

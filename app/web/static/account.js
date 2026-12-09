@@ -1,5 +1,5 @@
-import { $, api, el, icon, avatar, meta, link, removedNote, jobPresentation, emptyState, loading, openDialog, toast, busy } from './ui.js?v=20261209-2';
-import { credentialProblem, usernameProblem, loginProblem, normalizeUsername, date, APPLICATION_STATUSES, statusName, statusCounts } from './logic.mjs?v=20261209-2';
+import { $, api, el, icon, avatar, meta, link, removedNote, jobPresentation, emptyState, loading, openDialog, toast, busy } from './ui.js?v=20261209-5';
+import { credentialProblem, usernameProblem, loginProblem, normalizeUsername, date, APPLICATION_STATUSES, statusName, statusCounts } from './logic.mjs?v=20261209-5';
 
 // Accounts use an HttpOnly session cookie; this module only tracks who is signed in and which jobs are saved.
 export function initAccount(context) {

@@ -64,6 +64,8 @@ class MatchRequest(BaseModel):
     # Restrict to listings whose title falls in a suggested role family (RoleSuggestion.key).
     role: str | None = Field(default=None, pattern=r"^[a-z_]{2,30}$")
     top_k: int = Field(default=5, ge=1, le=20)
+    # Paging through the ranked pool, which holds at most 100 listings.
+    offset: int = Field(default=0, ge=0, le=95)
     filters: SearchFilters = Field(default_factory=SearchFilters)
 
 
@@ -92,6 +94,8 @@ class CVJobMatch(BaseModel):
     score: float
     bm25_score: float
     skill_coverage: float | None
+    # Coverage balanced against how much of the CV the job uses; what the UI shows.
+    fit: float = 0.0
     matched_skills: list[MatchedSkill]
     skills_not_seen_in_cv: list[NotSeenSkill]
     cv_skills_not_mentioned_in_job: list[str]
@@ -101,10 +105,12 @@ class CVJobMatch(BaseModel):
 class MatchReport(BaseModel):
     cv_id: uuid.UUID
     expires_at: datetime
-    algorithm: str = "cv-bm25-weighted-coverage-v2"
+    algorithm: str = "cv-bm25-fit-v3"
     eligible_listings: int
     unique_documents: int
     candidate_documents: int
+    total_matches: int = 0
+    offset: int = 0
     filters: SearchFilters
     items: list[CVJobMatch]
     warnings: list[str]

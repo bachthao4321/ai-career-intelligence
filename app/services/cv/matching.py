@@ -17,6 +17,18 @@ from app.services.search.lexical import bm25
 # mentions ("no Java needed") are not job skills and never become gaps.
 REQUIREMENT_WEIGHTS = {"required": 1.0, "unspecified": 0.75, "preferred": 0.5}
 REQUIREMENT_ORDER = {"required": 0, "unspecified": 1, "preferred": 2}
+CV_FOCUS = 6  # a listing that uses this many CV skills fully reflects the CV
+FIT_WEIGHT = 0.7  # with a typed role, the rest of a match score is BM25 relevance to it
+
+
+def fit_score(coverage: float, shared: int, cv_size: int) -> float:
+    """Harmonic mean of job coverage and how much of the CV the job uses.
+
+    Coverage alone saturates: a listing naming only Python is fully "covered" by any
+    Python CV while saying little about it, so it must not outrank 9 of 11 skills.
+    """
+    used = min(shared / min(cv_size, CV_FOCUS), 1) if cv_size else 0.0
+    return 0.0 if not coverage or not used else 2 * coverage * used / (coverage + used)
 
 
 def weighted_coverage(job_skills: dict[str, SourceSkillEvidence], shared: set[str]) -> float | None:
@@ -53,30 +65,38 @@ def match_jobs(
     coverage = {
         doc.job_id: weighted_coverage(evidence[doc.job_id], overlaps[doc.job_id]) for doc in docs
     }
+    fit = {
+        doc.job_id: fit_score(coverage[doc.job_id] or 0, len(overlaps[doc.job_id]), len(cv_skills))
+        for doc in docs
+    }
     skill_candidates = sorted(
         (doc for doc in docs if overlaps[doc.job_id]),
-        key=lambda doc: (-(coverage[doc.job_id] or 0), -len(overlaps[doc.job_id]), str(doc.job_id)),
+        key=lambda doc: (-fit[doc.job_id], -len(overlaps[doc.job_id]), str(doc.job_id)),
     )[:50]
     pool = set(lexical_scores) | {doc.job_id for doc in skill_candidates}
     max_bm25 = max(lexical_scores.values(), default=1.0)
+    # Without a typed role, BM25 over the CV's own skills only repeats the fit, so the
+    # shown fit alone orders results; a typed role adds relevance to that role.
+    lexical_weight = 1 - FIT_WEIGHT if request.target_role and not request.role else 0.0
+    relevance = {job_id: lexical_scores.get(job_id, 0) / max_bm25 for job_id in pool}
+    scores = {
+        job_id: (1 - lexical_weight) * fit[job_id] + lexical_weight * relevance[job_id]
+        for job_id in pool
+    }
     ranked = sorted(
         (doc for doc in docs if doc.job_id in pool),
         key=lambda doc: (
-            -(
-                0.7 * (coverage[doc.job_id] or 0)
-                + 0.3 * lexical_scores.get(doc.job_id, 0) / max_bm25
-            ),
+            -round(scores[doc.job_id], 4),
+            -relevance[doc.job_id],
             -len(overlaps[doc.job_id]),
             str(doc.job_id),
         ),
     )
     items = []
-    for doc in ranked[: request.top_k]:
+    for doc in ranked[request.offset : request.offset + request.top_k]:
         job_skills = evidence[doc.job_id]
         shared = overlaps[doc.job_id]
-        score = (
-            0.7 * (coverage[doc.job_id] or 0) + 0.3 * lexical_scores.get(doc.job_id, 0) / max_bm25
-        )
+        score = scores[doc.job_id]
         items.append(
             CVJobMatch(
                 job_id=doc.job_id,
@@ -91,6 +111,7 @@ def match_jobs(
                 score=round(score, 6),
                 bm25_score=lexical_scores.get(doc.job_id, 0),
                 skill_coverage=coverage[doc.job_id],
+                fit=round(fit[doc.job_id], 4),
                 matched_skills=[
                     MatchedSkill(
                         slug=slug,
@@ -138,6 +159,8 @@ def match_jobs(
         eligible_listings=len(all_docs),
         unique_documents=len(docs),
         candidate_documents=len(pool),
+        total_matches=len(ranked),
+        offset=request.offset,
         filters=request.filters,
         items=items,
         warnings=warnings,

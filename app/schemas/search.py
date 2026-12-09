@@ -43,6 +43,8 @@ class SourceSkillEvidence(BaseModel):
     text: str
     requirement: Requirement = "unspecified"
     requirement_cue: str | None = None
+    # The surrounding line of the source text, so a reader can judge the mention.
+    context: str = ""
 
 
 @dataclass(frozen=True)

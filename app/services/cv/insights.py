@@ -21,7 +21,7 @@ from app.schemas.cv import (
     SkillGroup,
 )
 from app.schemas.search import SearchDocument
-from app.services.cv.matching import weighted_coverage
+from app.services.cv.matching import fit_score, weighted_coverage
 from app.services.search.documents import deduplicate
 
 SKILL_GROUPS: tuple[tuple[str, str, frozenset[str]], ...] = (
@@ -89,19 +89,6 @@ MIN_FIT = 0.4  # weaker families are not worth calling suitable
 MIN_SHARED = 2  # a single shared skill (often Git) says nothing about the role
 MIN_LISTINGS = 3  # families with fewer matching listings are noise
 TOP_MATCHES = 10  # a family is scored by its best listings, not its size
-CV_FOCUS = 6  # a listing that uses this many CV skills fully reflects the CV
-
-
-def fit_score(coverage: float, shared: int, cv_size: int) -> float:
-    """Harmonic mean of job coverage and how much of the CV the job uses.
-
-    Coverage alone saturates: a QA listing asking only for Python and Linux is fully
-    "covered" by a broad backend CV while using little of it.
-    """
-    used = shared / min(cv_size, CV_FOCUS)
-    return (
-        0.0 if not coverage or not used else 2 * coverage * min(used, 1) / (coverage + min(used, 1))
-    )
 
 
 EDUCATION = re.compile(
