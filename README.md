@@ -15,12 +15,6 @@ Stack: Python 3.12, FastAPI, PostgreSQL, Qdrant, LangGraph, ONNX MiniLM (runs lo
 
 ![Job search](.github/assets/search.png)
 
-| Ask the data | CV matching |
-|---|---|
-| ![Analytics answer](.github/assets/analytics.png) | ![CV matching](.github/assets/cv-match.png) |
-| **Job detail** | **Application tracking** |
-| ![Job detail](.github/assets/job-detail.png) | ![Saved jobs with status](.github/assets/saved-status.png) |
-
 ## Highlights
 
 | Area | What it does |
